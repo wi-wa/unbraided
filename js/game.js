@@ -67,7 +67,7 @@
     level: 0, loaded: -1, levelTime: 0, falls: 0,
     combat: false, score: 0, free: false, far: false, carrying: null,
     engaged: null,                     // the control sphere you have hold of, if any
-    firstPerson: false, ghost: true, hurtFx: 0, shake: 0, bannerT: 0,
+    firstPerson: false, ghost: true, hurtFx: 0, heat: 0, shake: 0, bannerT: 0,
   };
   const player = {};
   let monsters = [], bolts = [], poofs = [];
@@ -223,13 +223,13 @@
       hp: MAXHP, phase: 0, fireT: 0, fireCool: 0, invuln: 0,
     });
     tidy(player);
-    S.engaged = null; S.carrying = null;
+    S.engaged = null; S.carrying = null; S.heat = 0;
     cam.boom = S.far ? (World.level.boom || FAR_BOOM) : BOOM;
   }
 
   function startLevel(i) {
     loadWorld(i);
-    Object.assign(S, { level: i, levelTime: 0, falls: 0, score: 0, hurtFx: 0, shake: 0, bannerT: 0, far: !!World.level.boom });
+    Object.assign(S, { level: i, levelTime: 0, falls: 0, score: 0, hurtFx: 0, heat: 0, shake: 0, bannerT: 0, far: !!World.level.boom });
     for (const c of World.consoles) c.marker = V4.norm((c.console.marker || [0, 0, 1, 0]).slice());
     World.resetMotion(0);
     monsters = []; bolts = []; poofs = [];
@@ -356,11 +356,14 @@
     }
     // "+ step": if this step would end inside the window, go straight to the axis instead,
     // so after any frame of turning you are either more than DETENT away or exactly on it
-    if (ahead <= DETENT + step) {
+    // (a click just made does not catch again until you have turned clear of it: on a turning
+    // ring your heading is always being nudged a hair off the axis you clicked onto)
+    if (ahead <= DETENT + step && !(st.free > 0)) {
       V4.rotPair(X, Y, dir * ahead);
-      st.left = DWELL;
+      st.left = DWELL; st.free = 2.5 * DETENT;
       return true;
     }
+    st.free = Math.max(0, (st.free || 0) - step);
     V4.rotPair(X, Y, dir * step);
     return false;
   }
@@ -389,6 +392,7 @@
       };
       push(t1, p.R, p.turn1); push(t2, p.A, p.turn2); push(t3, p.U, p.tilt); push(held('KeyW') - held('KeyS'), p.F, p.turn3);
       S.engaged.marker = clean(m);
+      if (S.engaged.console.snap && !t1 && !t2 && !t3 && !held('KeyW') && !held('KeyS')) S.engaged.marker = V4.toward(S.engaged.marker, World.nearAxis(S.engaged.marker), 2.5 * dt);
       if (clicked) Sfx.click();
       return;
     }
@@ -429,7 +433,7 @@
     return best;
   }
   function toggleEngage() {
-    if (S.engaged) { S.engaged = null; Sfx.engage(); return; }
+    if (S.engaged) { if (S.engaged.console.snap) S.engaged.marker = World.nearAxis(S.engaged.marker); S.engaged = null; Sfx.engage(); return; }
     const c = nearConsole();
     if (c && (player.grounded || player.attached)) { S.engaged = c; Sfx.engage(); return; }
     // nothing to steer: E picks a block up, or sets down the one you are carrying
@@ -635,6 +639,14 @@
     // --- lost: fallen below everything, or drifted off into space
     const B = World.bounds;
     if (World.gravMode === 'down' ? p.pos[3] < World.killW : (V4.dist(p.pos, B.centre) > B.radius + 14 || World.inCore(centreOf(p)))) respawn();
+    // a corona can be crossed on a rail, or in a short drop from one rail to the next; not in free fall
+    if (World.inCorona(centreOf(p)) && !p.grounded) { S.heat += dt / 1.1; if (S.heat >= 1) { S.why = 'heat'; respawn(); } }
+    else S.heat = Math.max(0, S.heat - dt * 2.5);
+    // and nothing survives falling toward a star faster than its limit: one ring down at a time
+    if (!p.grounded) for (const w of World.wells) if (w.maxFall) {
+      const r = V4.sub(p.pos, w.at), d = V4.len(r);
+      if (d < w.soi && -V4.dot(p.vel, r) / d > w.maxFall) { S.why = 'fall ' + (-V4.dot(p.vel, r) / d).toFixed(1) + ' at r ' + d.toFixed(1); respawn(); break; }
+    }
   }
 
   function checkGoal() {
@@ -1190,7 +1202,7 @@
     setText(el.target, 'target', lock ? lock.T.name + ' · locked' : aimHit);
     const con = S.mode === 'play' ? nearConsole() : null;
     const steers = (c) => World.bodies.find((b) => b.mech && b.mech.panel === c);
-    const what = (c) => { const b = steers(c); return b ? ' of the ' + b.name : (World.portals.some((e) => e.panel === c) ? ' of the far portal' : ''); };
+    const what = (c) => { const all = World.bodies.filter((b) => b.mech && b.mech.panels.includes(c)), b = all[0]; return all.length > 1 ? ' of ' + all.map((q) => q.name).join(' and ') : b ? ' of the ' + b.name : (World.portals.some((e) => e.panel === c) ? ' of the far portal' : ''); };
     const blk = S.mode === 'play' && !con && !S.carrying ? World.blockNear(centreOf(player)) : null;
     setText(el.prompt, 'prompt', S.engaged ? 'E  let go   ·   K L   J Ø   I M   W S   push the marker'
       : con ? 'E  take the controls' + what(con)
@@ -1256,7 +1268,7 @@
         fd.poofP[i * 2 + 1] = 1 - k * k;
       } else fd.poofP[i * 2 + 1] = 0;
     }
-    fd.hurt = S.hurtFx;
+    fd.hurt = Math.max(S.hurtFx, Math.min(1, S.heat * 1.2));
     fd.dim = S.mode === 'play' ? 0 : (S.mode === 'title' ? 0.25 : 0.45);
     return fd;
   }

@@ -258,6 +258,7 @@ const World = (function () {
   // Current level
   // ------------------------------------------------------------------
   let level = null, theme = setting(0, 0), bodies = [], dyn = [], dynC = new Float32Array(0), dynM = new Float32Array(0);
+  let trail = [];
   let portals = [], wells = [], consoles = [], gravMode = 'down', gravG = 12.5;
   let plates = [], gates = [], blocks = [];
   let goal = [0, 0, 0, 0], goalUp = UPW, start = null, bounds = null, killW = -10;
@@ -388,13 +389,15 @@ const World = (function () {
     for (const b of consoles) b.marker = V4.norm((b.console.marker || [0, 0, 1, 0]).slice());
     for (const b of bodies) {
       if (!b.mech) continue;
-      b.mech.panel = consoles.find((cb) => cb.console.id === b.mech.console) || null;
+      const ids = [].concat(b.mech.console || []);
+      b.mech.panels = ids.map((id) => consoles.find((cb) => cb.console.id === id)).filter(Boolean);
+      b.mech.panel = b.mech.panels[0] || null;
       b.mech.axle0 = V4.norm((b.mech.axle || [0, 0, 1, 0]).slice());
       mechFrame(b);
     }
 
     wells = (def.wells || []).map((w) => ({ at: w.at.slice(0, 4), g0: w.g0, r0: w.r0, soi: w.soi, core: w.core || 0 }));
-    for (const b of bodies) if (b.gravity) wells.push({ at: b.c, g0: b.gravity.g0, r0: b.gravity.r0 || b.P[0], soi: b.gravity.soi, core: b.gravity.core || 0, body: b });
+    for (const b of bodies) if (b.gravity) wells.push({ at: b.c, g0: b.gravity.g0, r0: b.gravity.r0 || b.P[0], soi: b.gravity.soi, core: b.gravity.core || 0, corona: b.gravity.corona || 0, maxFall: b.gravity.maxFall || 0, body: b });
 
     /* Portals come in pairs. Each end is a 3-ball of radius r lying in the hyperplane
        through `at` with unit normal n (n points out of the face you walk into).
@@ -465,6 +468,13 @@ const World = (function () {
      `mech.plane: [a, b]` names the plane it starts in instead. */
   function mechFrame(b) {
     const me = b.mech;
+    if (me.link) {
+      const f0 = V4.norm(me.plane[0].concat(0).slice(0, 4)), f1 = V4.norm(me.plane[1].concat(0).slice(0, 4)), basis = completeBasis([f0, f1]);
+      me.frame = [f0, f1, basis[2], basis[3]];
+      me.axle = basis[2];
+      me.dirs = me.panels.map((c) => nearAxis(c.marker)); me.ti = 0; me.cur = -1; me.turning = false;
+      return;
+    }
     let zl = me.panel ? me.panel.marker.slice() : me.axle0.slice();
     if (me.plane) {
       const f0 = V4.norm(me.plane[0].concat(0).slice(0, 4));
@@ -498,12 +508,27 @@ const World = (function () {
       }
       if (b.mech) {
         const me = b.mech;
+        if (me.link) {
+          // one quarter turn at a time, in the order the markers made them
+          while (me.cur < 0 && me.ti < trail.length) {
+            const ev = trail[me.ti++], k = me.panels.indexOf(ev.c);
+            if (k >= 0) { me.cur = k; me.target = ev.to; }
+          }
+          if (me.cur >= 0) {
+            const from = me.dirs[me.cur], next = count ? V4.toward(from, me.target, (me.slew || 0.9) * dt) : me.target, T = V4.turnTo(from, next);
+            me.frame = me.frame.map((v) => V4.norm(T(v)));
+            me.dirs[me.cur] = next;
+            if (V4.dot(next, me.target) > 0.9999995) { me.dirs[me.cur] = me.target.slice(); me.cur = -1; }
+          }
+          me.turning = me.cur >= 0 || me.ti < trail.length;
+        } else {
         // the axle swings toward wherever the control sphere's marker points...
         const want = me.panel ? me.panel.marker : me.axle;
         const next = count ? V4.toward(me.axle, want, (me.slew || 0.9) * dt) : want.slice();
         const T = V4.turnTo(me.axle, next);
         me.frame = me.frame.map((v) => V4.norm(T(v)));
         me.axle = me.frame[2];
+        }
         // ...while the ring keeps turning in its own plane
         if (count) V4.rotPair(me.frame[0], me.frame[1], (me.spin || 0) * dt);
         b.R = M4.fromCols(me.frame[0], me.frame[1], me.frame[2], me.frame[3]);
@@ -598,12 +623,15 @@ const World = (function () {
   }
   /** Put everything where it is at level time tl, without counting it as motion. */
   function resetMotion(tl) {
+    trail = [];
+    for (const c of consoles) c.last = nearAxis(c.marker || c.console.marker || [0, 0, 1, 0]);
     for (const b of dyn) if (b.mech) mechFrame(b);
     resetKit();
     place(tl, tl, 0, false);
   }
   /** Advance to global time t / level time tl; dt is the step that got us here. */
   function update(t, tl, dt) {
+    trailConsoles();
     place(tl === undefined ? t : tl, t, dt || 0, !!dt);
     for (let i = 0; i < portals.length; i += 2) if (portals[i].panel || portals[i + 1].panel) aimPortals(portals[i], portals[i + 1]);
   }
@@ -682,6 +710,33 @@ const World = (function () {
     for (const w of wells) if (w.core > 0 && V4.dist(p, w.at) < w.core) return true;
     return false;
   }
+  /** True inside a star's corona: survivable on a rail, not for long in free fall. */
+  function inCorona(p) {
+    for (const w of wells) if (w.corona > 0 && V4.dist(p, w.at) < w.corona) return true;
+    return false;
+  }
+  /** The signed axis direction nearest to v. */
+  function nearAxis(v) {
+    let k = 0;
+    for (let i = 1; i < 4; i++) if (Math.abs(v[i]) > Math.abs(v[k])) k = i;
+    const a = [0, 0, 0, 0]; a[k] = v[k] < 0 ? -1 : 1;
+    return a;
+  }
+  /* A control sphere with `snap` only ever rests on an axis, and keeps a list of the axes its
+     marker has visited. Machines with `mech.link` work through that list a quarter turn at a
+     time, each turning as the marker did, so several can share one sphere and every one of
+     them always ends up in a plane of two axes. */
+  function trailConsoles() {
+    for (const c of consoles) {
+      if (!c.console.snap) continue;
+      if (V4.dot(c.marker, nearAxis(c.marker)) < 0.93) continue;
+      const a = nearAxis(c.marker), last = c.last, d = V4.dot(a, last);
+      if (d > 0.5) continue;
+      if (d < -0.5) { const k = last.findIndex((v) => v === 0), mid = [0, 0, 0, 0]; mid[k] = 1; trail.push({ c, to: mid }); }
+      trail.push({ c, to: a });
+      c.last = a;
+    }
+  }
   /** Which way is up at p: against gravity, or +w where there is none to speak of. */
   function upAt(p) {
     const g = gravity(p), l = V4.len(g);
@@ -742,7 +797,7 @@ const World = (function () {
     get level() { return level; }, get theme() { return theme; }, get bodies() { return bodies; },
     get dyn() { return dyn; }, get dynC() { return dynC; }, get dynM() { return dynM; },
     get movers() { return bodies.filter((b) => b.move); },
-    get portals() { return portals; }, get wells() { return wells; }, get consoles() { return consoles; },
+    get portals() { return portals; }, get wells() { return wells; }, get consoles() { return consoles; }, inCorona, nearAxis,
     get gravMode() { return gravMode; },
     get goal() { return goal; }, get goalUp() { return goalUp; }, get start() { return start; },
     get bounds() { return bounds; }, get killW() { return killW; },
