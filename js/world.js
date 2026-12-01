@@ -215,8 +215,8 @@ const World = (function () {
   /* How a body is painted (shared with the shader):
      0 dune sand   1 stone   2 brick wall   3 moving platform (hazard rim)   4 meadow
      5 sticky road 6 planet  7 control sphere  8 machine  9 scenery (pattern by shape)
-     10 space-station plating */
-  const LOOKS = { sand: 0, stone: 1, wall: 2, mover: 3, meadow: 4, sticky: 5, planet: 6, console: 7, machine: 8, scenery: 9, metal: 10 };
+     10 space-station plating   11 rail (a ring you ride on its outer face)   12 star */
+  const LOOKS = { sand: 0, stone: 1, wall: 2, mover: 3, meadow: 4, sticky: 5, planet: 6, console: 7, machine: 8, scenery: 9, metal: 10, rail: 11, sun: 12 };
 
   // ------------------------------------------------------------------
   // Sky / setting. Levels climb: a meadow, then open sky, then space.
@@ -282,7 +282,7 @@ const World = (function () {
     const lookName = spec.look || (spec.move ? 'mover' : spec.mech ? 'machine' : spec.console ? 'console' : spec.gravity ? 'planet'
       : spec.sticky ? 'sticky' : spec.scenery ? 'scenery' : spec.shape === 'dune' ? 'sand' : ['meadow', 'stone', 'metal'][zone]);
     const c2 = Array.isArray(spec.col) && typeof spec.col[0] !== 'number' ? spec.col : [spec.col, spec.col];
-    const defCol = { meadow: 'grass', stone: 'stone', metal: 'steel', wall: 'brick', mover: 'mint', sticky: 'teal', planet: 'moss', console: 'cream', machine: 'steel', scenery: 'coral', sand: 'sand' }[lookName];
+    const defCol = { meadow: 'grass', stone: 'stone', metal: 'steel', wall: 'brick', mover: 'mint', sticky: 'teal', planet: 'moss', console: 'cream', machine: 'steel', scenery: 'coral', sand: 'sand', rail: 'steel', sun: 'mustard' }[lookName];
     return {
       shape: spec.shape, S, P, name: spec.name || (S ? S.name : 'dunes'),
       c: spec.at.slice(0, 4), c0: spec.at.slice(0, 4), R0, R: R0.slice(), M: M4.transpose(R0),
@@ -350,15 +350,12 @@ const World = (function () {
     for (const b of bodies) {
       if (!b.mech) continue;
       b.mech.panel = consoles.find((cb) => cb.console.id === b.mech.console) || null;
-      b.mech.axle = b.mech.panel ? b.mech.panel.marker.slice() : V4.norm((b.mech.axle || [0, 0, 1, 0]).slice());
-      // local z is the axle; local w starts as world up; x and y span the plane it spins in
-      const zl = b.mech.axle, wl = V4.norm(V4.madd(UPW, zl, -V4.dot(UPW, zl)));
-      const basis = completeBasis([zl, wl]);
-      b.mech.frame = [basis[2], basis[3], zl, wl];
+      b.mech.axle0 = V4.norm((b.mech.axle || [0, 0, 1, 0]).slice());
+      mechFrame(b);
     }
 
     wells = (def.wells || []).map((w) => ({ at: w.at.slice(0, 4), g0: w.g0, r0: w.r0, soi: w.soi, core: w.core || 0 }));
-    for (const b of bodies) if (b.gravity) wells.push({ at: b.c, g0: b.gravity.g0, r0: b.P[0], soi: b.gravity.soi, core: 0, body: b });
+    for (const b of bodies) if (b.gravity) wells.push({ at: b.c, g0: b.gravity.g0, r0: b.gravity.r0 || b.P[0], soi: b.gravity.soi, core: b.gravity.core || 0, body: b });
 
     /* Portals come in pairs. Each end is a 3-ball of radius r lying in the hyperplane
        through `at` with unit normal n (n points out of the face you walk into).
@@ -423,7 +420,7 @@ const World = (function () {
     let Rv = (s.R || [0, 1, 0, 0]).concat(0).slice(0, 4);
     Rv = V4.madd(V4.madd(Rv, U, -V4.dot(Rv, U)), F, -V4.dot(Rv, F));
     const rest = completeBasis(V4.len(Rv) > 1e-6 ? [U, F, V4.norm(Rv)] : [U, F]);
-    start = { pos: sPos, U, F, R: rest[2], A: rest[3], float: !!s.float };
+    start = { pos: sPos, U, F, R: rest[2], A: rest[3], float: !!s.float, pitch: s.pitch !== undefined ? s.pitch : -0.3 };
     const gUp = def.goalUp ? V4.norm(def.goalUp.concat(0).slice(0, 4)) : null;
     goal = settle(def.goal, gUp);
     goalUp = gUp || upAt(goal);
@@ -432,6 +429,31 @@ const World = (function () {
   // ------------------------------------------------------------------
   // Motion
   // ------------------------------------------------------------------
+  /* A machine's starting frame. Local x and y span the plane it turns in, local z is its
+     axle (the direction its control sphere's marker shows) and local w is whatever is left.
+     In four dimensions a wheel has two directions it never visits, not one: the axle and
+     that fourth one. By default the wheel lies flat (the fourth direction is world up);
+     `mech.plane: [a, b]` names the plane it starts in instead. */
+  function mechFrame(b) {
+    const me = b.mech;
+    let zl = me.panel ? me.panel.marker.slice() : me.axle0.slice();
+    if (me.plane) {
+      const f0 = V4.norm(me.plane[0].concat(0).slice(0, 4));
+      let f1 = me.plane[1].concat(0).slice(0, 4);
+      f1 = V4.norm(V4.madd(f1, f0, -V4.dot(f1, f0)));
+      zl = V4.madd(V4.madd(zl, f0, -V4.dot(zl, f0)), f1, -V4.dot(zl, f1));
+      if (V4.len(zl) < 1e-6) throw new Error(`"${b.name}": the axle has to point out of the plane the machine turns in`);
+      zl = V4.norm(zl);
+      const basis = completeBasis([f0, f1, zl]);
+      me.frame = [f0, f1, zl, basis[3]];
+    } else {
+      const wl = V4.norm(V4.madd(UPW, zl, -V4.dot(UPW, zl)));
+      const basis = completeBasis([zl, wl]);
+      me.frame = [basis[2], basis[3], zl, wl];
+    }
+    me.axle = zl;
+  }
+
   function place(tl, t, dt, count) {
     dyn.forEach((b, k) => {
       if (count) { b.cPrev = b.c.slice(); b.RPrev = b.R; }
@@ -466,12 +488,7 @@ const World = (function () {
   }
   /** Put everything where it is at level time tl, without counting it as motion. */
   function resetMotion(tl) {
-    for (const b of dyn) if (b.mech) {
-      const zl = b.mech.panel ? b.mech.panel.marker.slice() : b.mech.axle;
-      const wl = V4.norm(V4.madd(UPW, zl, -V4.dot(UPW, zl)));
-      const basis = completeBasis([zl, wl]);
-      b.mech.axle = zl; b.mech.frame = [basis[2], basis[3], zl, wl];
-    }
+    for (const b of dyn) if (b.mech) mechFrame(b);
     place(tl, tl, 0, false);
   }
   /** Advance to global time t / level time tl; dt is the step that got us here. */

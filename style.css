@@ -72,6 +72,11 @@ html, body {
 #hud.free #orient .vec, #hud.free #orient .axes, #hud.engaged #orient .vec, #hud.engaged #orient .axes { grid-template-columns: 14px repeat(4, 72px) 14px; }
 #hud.engaged #orient { box-shadow: 4px 4px 0 var(--mg); }
 #orient .pos { margin-top: 4px; font-family: var(--mono); font-size: 11px; opacity: 0.65; white-space: pre; }
+#orient .mach { margin-top: 5px; padding-top: 5px; border-top: 2px dashed rgba(43, 27, 51, 0.35); font-family: var(--mono); font-size: 12.5px; font-weight: 700; text-align: left; }
+#orient .mach:empty { display: none; }
+#orient .mach div { display: flex; justify-content: space-between; gap: 14px; }
+#orient .mach div > span:first-child { font-weight: 400; }
+#orient .mach .tip { font-weight: 400; opacity: 0.6; }
 .ax-x { color: var(--x); } .ax-y { color: var(--y); } .ax-z { color: var(--z); } .ax-w { color: var(--w); }
 
 #compass { right: 16px; bottom: 16px; padding: 6px 6px 2px; transform: rotate(-0.6deg); }
@@ -193,7 +198,7 @@ kbd {
 #card-title p { margin: 7px 0; }
 #card-title .tip { padding: 5px 10px; }
 #card-title .go { margin: 8px 0 0; }
-/* three columns, one for each third of the climb */
+/* three columns, one for each zone of the climb (the number of rows is set from the longest zone) */
 #levels { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(9, auto); grid-auto-flow: column; gap: 4px 10px; margin: 8px 0 2px; }
 #levels .zone { font-family: var(--mono); font-size: 11.5px; letter-spacing: 3px; text-transform: uppercase; opacity: 0.7; padding-left: 4px; }
 #levels .lvl {
@@ -238,4 +243,13 @@ kbd {
   #globe { width: 170px; height: 177px; }
   #orient .vec, #orient .axes { grid-template-columns: 12px repeat(3, 64px) 12px; }
   #orient .vec { font-size: 17px; }
+}
+
+/* a short window: tighten the menu so every level still fits without scrolling */
+@media (max-height: 800px) {
+  #card-title h1 { font-size: 38px; }
+  #card-title p { margin: 5px 0; }
+  #levels { gap: 3px 10px; margin: 6px 0 2px; }
+  #levels .lvl { padding: 1px 8px; border-width: 2px; box-shadow: 2px 2px 0 var(--ink); font-size: 13px; }
+  #levels .lvl b { width: 21px; height: 21px; line-height: 17px; }
 }

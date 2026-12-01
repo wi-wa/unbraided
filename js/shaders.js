@@ -643,6 +643,23 @@ ${NCON ? `    if (B_CON[i] >= 0) {
     gloss = 0.4;
     return c;
   }
+  if (look == 11) {                                  // rail: a ring ridden on its outer face. Sleepers across it, lit edges
+    float ang = atan(q.y, q.x);
+    c = mix(base, B_CB[i], step(0.0, sin(ang * floor(B_P[i].x * 3.9 + 0.5))) * 0.6);
+    vec2 e = B_P[i].zw - abs(q.zw);
+    if (min(e.x, e.y) < 0.11) { c = vec3(0.35, 0.95, 0.90); glow = 0.6; }
+    gloss = 0.3;
+    return c;
+  }
+  if (look == 12) {                                  // a star: nothing but its own light
+    vec4 d = normalize(q);
+    float nz = sin(d.x * 7.0 + 1.7 * sin(d.y * 5.0 + d.z * 4.0 + uTime * 0.6)) + sin(d.y * 8.0 + 1.3 * sin(d.z * 6.0 + d.w * 5.0 + 2.0 - uTime * 0.45))
+      + sin(d.w * 6.5 + 1.5 * sin(d.x * 4.0 + 4.0 + uTime * 0.3));
+    c = mix(vec3(1.0, 0.60, 0.15), vec3(1.0, 0.94, 0.58), smoothstep(-0.7, 1.0, nz));
+    if (nz < -1.35) c = vec3(0.94, 0.38, 0.14);
+    glow = 1.0;
+    return c;
+  }
   if (look == 2 && !top) {                           // brick courses, all the way round the wall's 3D faces
     float row = floor(p.w / 0.42);
     float u = dot(p.xyz, vec3(0.62, 1.0, 0.79)) + 0.45 * mod(row, 2.0);

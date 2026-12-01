@@ -44,18 +44,23 @@
      no gravity at all ....... 22 (jets, and turning your whole body to land)
      a Klein bottle .......... 23
      all of it ............... 24
+     two wheels round a star . 25 (planes that share no direction; tipping one until they do)
 
    Besides `pieces` and `solids`, a level may list
    bodies   any shape from world.js, placed and turned freely:
               shape, at [x, y, z, w], P (its size parameters), rot or frame, col
               sticky: true        holds your feet; your "up" follows its surface
               gravity: { g0, soi } a glome that pulls toward its centre out to radius soi
+                                  (r0: the pull is g0 from there inward; core: inside it you are lost)
               console: { id, marker }  a control sphere
               mech: { console, spin }  a ring steered by that console
+                                  (plane: [a, b] the plane it starts turning in, if not level)
    portals  pairs { a: { at, n, up }, b: { at, n, up }, r }: n is the way the face looks
    wells    bare gravity wells { at, g0, r0, soi, core }: inside `core` you are lost
    gravity  { type: 'down' } (default) or { type: 'wells' } (only planets and wells pull)
-   start    may add  up  (which way is up for you there) and  float: true  (start adrift)
+   zone     0 the meadow, 1 the sky, 2 space: the setting, and the level's column in the menu
+   start    may add  up  (which way is up for you there), F (which way you face), pitch
+            (how far down you look, negative = down) and  float: true  (start adrift)
    goalUp   which way the beacon stands, when it is not simply against gravity          */
 
 const HALF_PI = Math.PI / 2;
@@ -65,7 +70,7 @@ const LEVELS = [
   // Plain 3D platforming: everything is thick along z, so the starting slice shows it all.
   // Gap, step, right turn, two more hops, left turn, a last gap down onto a second island.
   {
-    id: 'dune-hop',
+    id: 'dune-hop', zone: 0,
     name: 'Meadow Hop',
     hint: 'Move with W A S D, turn with K / L, jump with Space (hold it to jump higher). Reach the beacon.',
     lesson: 'Nothing four-dimensional yet: every platform here was thick enough along z to show up in the slice on your screen.',
@@ -90,7 +95,7 @@ const LEVELS = [
   // The hidden turn at its gentlest: one unbroken walkway that bends from x into z and
   // then back into x. No jumping; the only thing to do is turn, twice.
   {
-    id: 'around-the-corner',
+    id: 'around-the-corner', zone: 0,
     name: 'Around the Corner',
     hint: 'The walkway seems to stop. Walk to its far end, then hold Ø until the view clicks: you will be looking along the direction that was hidden. It bends once more after that.',
     lesson: 'Ø swung your forward direction from x to z. Your screen stopped showing the x-y plane and started showing the z-y plane, where the rest of the walkway had been all along.',
@@ -110,7 +115,7 @@ const LEVELS = [
   // ------------------------------------------------------------------ 3
   // The same turn with gaps to jump: x, z, z, then right (y), y, back along -z, and x.
   {
-    id: 'hidden-turn',
+    id: 'hidden-turn', zone: 0,
     name: 'The Hidden Turn',
     hint: 'The same idea with gaps to jump. From the second platform the path carries on along the hidden direction: hold Ø there. It turns a few more times before the end.',
     lesson: 'The platforms you could not see were never far away. They just were not in the plane your screen was cutting.',
@@ -136,7 +141,7 @@ const LEVELS = [
   // The turn goes the other way (J, toward -z), back to the first heading (Ø), away again,
   // and finally all the way back: the goal is in the slice you started in.
   {
-    id: 'there-and-back',
+    id: 'there-and-back', zone: 0,
     name: 'There and Back',
     hint: 'This path turns the other way: J on the second platform, then Ø to face your first heading again. Look at what is, and is not, there when you do. The goal is back in the slice you started in.',
     lesson: 'You faced +x several times, at z = 0, at z = -3.7 and at z = -7.3. Same heading, different slices: the platforms from one were still there, your screen just no longer cut through them.',
@@ -163,7 +168,7 @@ const LEVELS = [
   // The detour at its gentlest: two gaps far too wide to jump, each with solid floor right
   // beside it -- the first on the -z side, the second on the +z side. No jumping.
   {
-    id: 'long-way-round',
+    id: 'long-way-round', zone: 0,
     name: 'The Long Way Round',
     hint: 'Far too wide to jump, in this slice. There is solid floor right beside you along the hidden direction: hold J to look along it, cross over there, and come back. The second gap has its floor on the other side.',
     lesson: 'Each gap was only real near z = 0. Floors, gaps and walls all have a size along z as well, and these gaps were 3 m long.',
@@ -186,7 +191,7 @@ const LEVELS = [
   // The detour with jumps, twice: stepping stones round the first gap through +z, and
   // round the second through -z.
   {
-    id: 'stepping-stones',
+    id: 'stepping-stones', zone: 0,
     name: 'Stepping Stones',
     hint: 'The same trick with stepping stones, twice: round the first gap on the Ø side, round the second on the J side.',
     lesson: 'Three quarter-turns make a detour: sideways through z, across, and back.',
@@ -213,7 +218,7 @@ const LEVELS = [
   // A wall that spans everything you can see and is too tall to jump. It runs from z = -5
   // to +5, so the first ledge beside you is still behind it; the second is past its end.
   {
-    id: 'the-wall',
+    id: 'the-wall', zone: 0,
     name: 'The Wall',
     hint: 'A wall with no way over and no way round, in three dimensions. It reaches further along the hidden direction than the first ledge does.',
     lesson: 'A wall that looks endless in your slice can stop a few metres away along z. This one stopped at z = 5.',
@@ -240,7 +245,7 @@ const LEVELS = [
   // +z side; the second runs from -3 to +6, so it can only be passed on the -z side.
   // After them, one last gap with stones round it on the +z side.
   {
-    id: 'two-walls',
+    id: 'two-walls', zone: 0,
     name: 'Two Walls',
     hint: 'Two walls that do not end on the same side, and then one last gap.',
     lesson: 'Each wall ended on a different side, so one had to be passed on the Ø side and the other on the J side.',
@@ -271,7 +276,7 @@ const LEVELS = [
   // Moving platforms, first along x: the direction you start out facing, so you can watch
   // the whole trip. A ferry, an island, a hop up, and a second, quicker ferry.
   {
-    id: 'the-ferry',
+    id: 'the-ferry', zone: 1,
     name: 'The Ferry',
     hint: 'The striped platforms move back and forth along x. Wait for one to come to you, step on, and ride across. There are two, with a hop between them.',
     lesson: 'A moving platform carries you with it, and a jump from it keeps its speed. Nothing hidden yet: both moved along the direction you were facing.',
@@ -295,7 +300,7 @@ const LEVELS = [
   // Three ferries along x that swing toward their neighbours and meet. Each is a step
   // higher than the last, so every changeover is a jump.
   {
-    id: 'changeover',
+    id: 'changeover', zone: 1,
     name: 'Changeover',
     hint: 'Three ferries that meet in pairs. Ride one, and hop up onto the next when they come together.',
     lesson: 'Still nothing hidden: all three moved along x. From here on, platforms move along the axis you cannot see.',
@@ -317,7 +322,7 @@ const LEVELS = [
   // The same ferry as level 9, but it runs along z. Facing x there is nothing to see;
   // turn to face z and it is an ordinary ferry. A second one then runs along x again.
   {
-    id: 'hidden-ferry',
+    id: 'hidden-ferry', zone: 1,
     name: 'The Hidden Ferry',
     hint: 'No ferry in sight, because this one runs along the hidden direction. Hold Ø to face that way, then ride it like the last ones. A second ferry carries on along x from where it drops you.',
     lesson: 'Once you faced z, a platform moving along z was an ordinary ferry. Its motion was only hidden while z was.',
@@ -340,7 +345,7 @@ const LEVELS = [
   // on screen only while it passes through your slice. The first carries you 4.6 m along z
   // to a middle platform; the second carries you back again.
   {
-    id: 'now-you-see-it',
+    id: 'now-you-see-it', zone: 1,
     name: 'Now You See It',
     hint: 'Stay facing x. The platform ahead slides along the hidden direction, so it is only on your screen while it passes through your slice. Hop on and let it carry you; hop off when the far side appears. Then do it again.',
     lesson: 'You never turned, yet you travelled 4.6 m along z and back. The lifts carried you, and your slice came with you: that is why whole platforms vanished and appeared.',
@@ -362,7 +367,7 @@ const LEVELS = [
   // All three kinds of ride: a ferry along x, a lift through z that you ride without turning
   // (toward -z this time), and a ferry along z that you have to turn to face.
   {
-    id: 'both-ways',
+    id: 'both-ways', zone: 1,
     name: 'Both Ways',
     hint: 'A ferry along x, then a lift through the hidden direction (it goes the other way this time), then a ferry you have to turn to face.',
     lesson: 'One platform moved you along the axis you could see, the others along the one you could not: once without turning, once after turning to face it.',
@@ -387,7 +392,7 @@ const LEVELS = [
   // The wall, with no ledges past its end. What passes it is a ferry running along x at
   // z = 4.2, which the starting slice never shows. Beyond it, a lift through z to the goal.
   {
-    id: 'past-the-wall',
+    id: 'past-the-wall', zone: 1,
     name: 'Past the Wall',
     hint: 'The wall again, but this time nothing you can stand still on reaches past its end.',
     lesson: 'The ferry was running past the wall the whole time, 4 m away along z, where your first slice never showed it.',
@@ -413,7 +418,7 @@ const LEVELS = [
   // on the -z side and is passed on a ferry; a lift through z then carries you to a goal
   // that sits a step up.
   {
-    id: 'the-gauntlet',
+    id: 'the-gauntlet', zone: 1,
     name: 'The Gauntlet',
     hint: 'Everything so far, in one run.',
     lesson: 'That is every idea in the game so far: hidden turns, detours, walls with ends, and platforms that move along axes you can and cannot see.',
@@ -442,7 +447,7 @@ const LEVELS = [
   // to +z, a gap, and a quarter circle back to +x. Quarter-turn clicks are no use here; you
   // have to turn as you go -- and your momentum does not turn with you.
   {
-    id: 'the-bend',
+    id: 'the-bend', zone: 1,
     name: 'The Bend',
     hint: 'This road curves smoothly into the hidden direction and back again. Keep it under you by feathering Ø, then J, as you walk. Your speed does not turn when you do, so ease off in the bends. There is a gap half way.',
     lesson: 'Nothing snapped to an axis there: your heading swept continuously from x to z and back, and your slice swept with it.',
@@ -468,7 +473,7 @@ const LEVELS = [
   // from climbing (+w) to heading along z. Then it climbs again, out of that wall onto one
   // that faces the direction that was hidden when you set out: you finish with -z as your up.
   {
-    id: 'up-the-wall',
+    id: 'up-the-wall', zone: 2,
     name: 'Up the Wall',
     hint: 'The studded road is sticky: it holds your feet and your "up" turns with it. Walk up the curve onto the wall and keep going. Up there the road bends into the hidden direction, so turn with it (J or Ø); then it climbs once more. Its edges are kerbs: you cannot step off them.',
     lesson: 'You finished standing on a wall with -z over your head: the direction that was hidden when you set out. Up was x for a while, w became just another way to walk, and none of your four directions ended where it began.',
@@ -501,7 +506,7 @@ const LEVELS = [
   // top straight it makes a half-twist. The goal is directly beneath your feet, on the
   // other face -- which is the same face.
   {
-    id: 'mobius',
+    id: 'mobius', zone: 2,
     name: 'Möbius',
     hint: 'A Möbius band has only one side. The beacon is right under your feet, on the "other" face of the strip, and the only way there is all the way round. On the far straight the band twists: it will try to carry you off to one side, so steer to stay near its middle. The edges are kerbs; you cannot go over them.',
     lesson: 'One lap of a Möbius band brought you back to where you began, upside down, without ever crossing an edge. Half way along the twist the band was on edge and your up pointed sideways.',
@@ -522,7 +527,7 @@ const LEVELS = [
   // you leave its partner in the wall going sideways just as fast. The second pair throws
   // you out along z, the direction you cannot see.
   {
-    id: 'fling',
+    id: 'fling', zone: 2,
     name: 'Fling',
     hint: 'A portal hands you on with the speed you had, pointed out of its partner. Walk off the edge and fall into the one below: it will throw you across the gap. The second drop is off the side of the long deck, in the direction you cannot see (turn Ø to find it).',
     lesson: 'Your speed was never lost, only turned: down became +x, then down became +z. Even the walking pace you stepped off with came through, turned into a little lift.',
@@ -553,7 +558,7 @@ const LEVELS = [
   // beside you is its control panel: a unit sphere of directions, with a pink marker showing
   // where the axle points. Push the marker to tip the ring into the hidden direction, then ride.
   {
-    id: 'carousel',
+    id: 'carousel', zone: 2,
     name: 'Carousel',
     hint: 'The ring ahead turns in the x-y plane and goes nowhere useful. The sphere beside you sets its axle: stand by it, press E, and push the pink marker (K L, J Ø, I M, W S) off the z axis onto the y axis. Press E again, step onto the ring and let it carry you round through z.',
     lesson: 'The ring always turned in the plane across its axle. With the axle along z that plane was x-y, the one you could see; with the axle along y it became x-z, and riding it carried you through the hidden direction.',
@@ -578,7 +583,7 @@ const LEVELS = [
   // the hidden direction, and a second moon beyond that in another; each is a jump away,
   // but only from the right spot.
   {
-    id: 'small-world',
+    id: 'small-world', zone: 2,
     name: 'Small World',
     hint: 'Down is toward the middle of this little planet, wherever you stand on it. A moon is off along z: turn to face it (Ø), walk round until it is overhead, and jump hard (hold Space). From that moon a second one is in reach, off along y. The beacon is on the far side of the second.',
     lesson: 'Your up turned all the way round, twice, and nothing told you which way was w. On a planet in 4D the ground has three directions and the sky has one.',
@@ -602,7 +607,7 @@ const LEVELS = [
   // pitch your whole body (I). A rock blocks the straight line, and on one side of the rock
   // is a gravity well.
   {
-    id: 'docking',
+    id: 'docking', zone: 2,
     name: 'Docking',
     hint: 'You are adrift. W A S D and Space are jets, and what you start moving keeps moving. The pad is off along z (Ø to face it), behind a rock; a gravity well waits on the rock’s y side, so go round the other side or over the top. The pad faces you: before you arrive, pitch your whole body with I until your feet point at it, and brake with Space. Come in gently or you will bounce.',
     lesson: 'With nothing to stand on, I and M turned all of you: forward into up. Up was a direction like any other, and you chose it.',
@@ -632,7 +637,7 @@ const LEVELS = [
   // Three walls each close one of the two roads, so you must change roads four times on the
   // way round -- and when you get back, you are on the other face.
   {
-    id: 'klein',
+    id: 'klein', zone: 2,
     name: 'Klein Bottle',
     hint: 'This sheet has only one side: the beacon is on the other face of the ground under your feet, a whole lap away. You are on the outer of two ring roads. Each wall closes one road only. The roads join through the hidden direction: turn Ø or J a quarter and you will see the little ring that links them. Walk round it, then turn back.',
     lesson: 'You came back to where you started, on the other face, and you never crossed an edge. On the way your up swung through z and your hidden direction through w: the sheet turned over, and you with it.',
@@ -658,7 +663,7 @@ const LEVELS = [
   // station deck with a control sphere and a ring; the ring, tipped the right way, carries
   // you to a tesseract with the beacon on it.
   {
-    id: 'tesseract',
+    id: 'tesseract', zone: 2,
     name: 'Tesseract',
     hint: 'Walk round the planet to the portal on its z side. Beyond it, a control sphere and a ring: the tesseract you want is off along z from the ring, so tip the ring into the x-z plane and ride it there.',
     lesson: 'A planet, a portal, a machine, and a hypercube to stand on. That is the whole game so far.',
@@ -680,6 +685,45 @@ const LEVELS = [
     ],
     solids: [
       { t: 'c24', at: [14, 6, 3, 3], P: [0.9], spin: [[0, 2, 0.4], [1, 3, 0.27]], col: ['violet', 'pink'] },
+    ],
+  },
+
+  // ------------------------------------------------------------------ 25
+  // Two wheels round one star. The outer ring turns in the x-y plane, the inner one in z-w:
+  // two planes with no direction in common, which only four dimensions have room for. Each
+  // ring is the other's axle, and every point of one is the same distance from every point
+  // of the other, so nothing you do on the outer ring brings the inner one nearer. The
+  // control sphere tips the inner ring: pushing its marker onto a direction makes the ring
+  // give that direction up and take the one the marker left. Give up w for x (or y) and the
+  // rings cross on that axis, the inner one passing 2.4 m beneath the outer one; and it
+  // still has z, where the station is. Give up z instead and you can board it, but it will
+  // never pass the station again.
+  // Down is toward the star wherever you are, so you ride on a ring's outer face and get from
+  // ring to ring by stepping off the side and falling. The star itself is the only way to lose.
+  {
+    id: 'two-wheels', zone: 2,
+    name: 'Two Wheels',
+    hint: 'Two rings turn about one star; fall into the star and you start again. The outer ring turns in x·y, the inner one in z·w. Those planes share no direction, so every point of one ring stays the same distance from every point of the other. The sphere beside you holds the inner ring’s axle: push its marker onto a direction and the ring gives that direction up, taking the one the marker left. Make the rings share a direction without losing the one the beacon is in. Then ride, and step off the side of your ring where the other passes beneath.',
+    lesson: 'In three dimensions two rings about one centre always share a line, and that is where they can touch. In four, x·y and z·w share nothing at all. You traded one of the inner ring’s directions for one of the outer ring’s, they met on that axis, and the inner ring still had z to carry you to the station.',
+    gravity: { type: 'wells' },
+    boom: 11,
+    start: { at: [0, -8.9, -2.33, 0], up: [0, -0.9674, -0.2532, 0], F: [0, 0, 1, 0], pitch: -0.85 },
+    goal: [0, 1.5, 4.6, 0],
+    goalUp: [0, 0, 1, 0],
+    bodies: [
+      { shape: 'glome', at: [0, 0, 0, 0], P: [2.0], gravity: { g0: 12, r0: 7, soi: 18, core: 3.0 }, look: 'sun', name: 'star' },
+      // rails: 2 m wide both ways across, ridden on the outer face
+      { shape: 'ring', at: [0, 0, 0, 0], P: [8.0, 0.2, 1.0, 1.0], mech: { spin: 0.14 }, look: 'rail', col: ['steel', 'hull'], name: 'outer ring' },
+      { shape: 'ring', at: [0, 0, 0, 0], P: [5.6, 0.2, 1.0, 1.0], mech: { console: 'inner', spin: 0.25, slew: 0.6, plane: [[0, 0, 1, 0], [0, 0, 0, 1]] },
+        look: 'rail', col: ['teal', 'navy'], name: 'inner ring' },
+      // the platform you start on, level with the outer ring and beside it along -z, and its control sphere
+      { shape: 'box', at: [0, -7.739, -2.026, 0], P: [1.6, 0.2, 1.1, 1.0], frame: [[1, 0, 0, 0], [0, 0.9674, 0.2532, 0], [0, -0.2532, 0.9674, 0], [0, 0, 0, 1]], look: 'metal', col: 'hull', name: 'platform' },
+      { shape: 'glome', at: [0.9, -8.506, -2.847, 0], P: [0.5], console: { id: 'inner', marker: [1, 0, 0, 0] } },
+      // the station: a plate facing away from the star on its z side, under where the inner ring passes
+      { shape: 'box', at: [0, 0, 3.35, 0], P: [2.2, 2.2, 0.15, 2.2], look: 'metal', col: 'hull', name: 'station' },
+    ],
+    solids: [
+      { t: 'c16', at: [-9, 5, 8, 6], P: [1.0], spin: [[0, 3, 0.4], [1, 2, 0.3]], col: ['violet', 'pink'] },
     ],
   },
 ];

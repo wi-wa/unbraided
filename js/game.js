@@ -48,6 +48,7 @@
   const COYOTE = 0.10, JUMP_BUFFER = 0.12; // seconds of forgiveness around a jump
   const GOAL_R = 0.85;
   const BOOM = 2.7;
+  const FAR_BOOM = 9;                      // the camera's distance when you zoom out (Z)
   const MAXHP = 6;
   const BOLT_SPEED = 11, BOLT_LIFE = 1.25, FIRE_COOL = 0.24;
 
@@ -64,7 +65,7 @@
   const S = {
     mode: 'title', time: 0,
     level: 0, loaded: -1, levelTime: 0, falls: 0,
-    combat: false, score: 0, free: false,
+    combat: false, score: 0, free: false, far: false,
     engaged: null,                     // the control sphere you have hold of, if any
     firstPerson: false, ghost: true, hurtFx: 0, shake: 0, bannerT: 0,
   };
@@ -122,7 +123,7 @@
   const keys = Object.create(null);
   let mouseFire = false;
   const GAME_KEYS = new Set(['KeyW', 'KeyS', 'KeyA', 'KeyD', 'KeyK', 'KeyL', 'KeyJ', 'Semicolon', 'KeyI', 'KeyM', 'Space',
-    'KeyE', 'KeyF', 'KeyV', 'KeyG', 'KeyH', 'KeyP', 'KeyQ', 'Enter', 'NumpadEnter', 'Escape', 'KeyR']);
+    'KeyE', 'KeyF', 'KeyV', 'KeyZ', 'KeyG', 'KeyH', 'KeyP', 'KeyQ', 'Enter', 'NumpadEnter', 'Escape', 'KeyR']);
   // Ø sits where ";" is on a US keyboard; accept either the character or the position.
   const codeOf = (e) => (e.key === 'ø' || e.key === 'Ø' ? 'Semicolon' : e.code);
   const held = (c) => (keys[c] ? 1 : 0);
@@ -177,6 +178,7 @@
     else if (c === 'KeyR') startLevel(S.level);
     else if (c === 'KeyE') toggleEngage();
     else if (c === 'KeyV') S.firstPerson = !S.firstPerson;
+    else if (c === 'KeyZ') { S.far = !S.far; S.firstPerson = false; }
     else if (c === 'KeyG') S.ghost = !S.ghost;
     else if (c === 'KeyH') $('help').classList.toggle('hidden');
   }
@@ -208,7 +210,7 @@
     Object.assign(player, {
       pos: st.pos.slice(), vel: [0, 0, 0, 0],
       F: st.F.slice(), R: st.R.slice(), A: st.A.slice(), U: st.U.slice(),
-      pitch: -0.3, grounded: !st.float, air: 0, walkSpeed: 0, walkDir: 1,
+      pitch: st.pitch, grounded: !st.float, air: 0, walkSpeed: 0, walkDir: 1,
       ground: null, groundN: st.U.slice(),   // what you are standing on, and its surface normal
       attached: null, stickN: st.U.slice(), stickLock: 0, hopFrom: null, hopN: st.U.slice(), hopT: 0,
       jumpHold: 0, coyote: 0, jumpBuf: 0, spaceWas: false, portalCool: 0,
@@ -218,12 +220,12 @@
     });
     tidy(player);
     S.engaged = null;
-    cam.boom = BOOM;
+    cam.boom = S.far ? (World.level.boom || FAR_BOOM) : BOOM;
   }
 
   function startLevel(i) {
     loadWorld(i);
-    Object.assign(S, { level: i, levelTime: 0, falls: 0, score: 0, hurtFx: 0, shake: 0, bannerT: 0 });
+    Object.assign(S, { level: i, levelTime: 0, falls: 0, score: 0, hurtFx: 0, shake: 0, bannerT: 0, far: !!World.level.boom });
     for (const c of World.consoles) c.marker = V4.norm((c.console.marker || [0, 0, 1, 0]).slice());
     World.resetMotion(0);
     monsters = []; bolts = []; poofs = [];
@@ -277,16 +279,22 @@
   function buildMenu() {
     const box = $('levels');
     box.textContent = '';
-    const third = Math.ceil(LEVELS.length / 3);
+    // one column per zone, as long as the longest zone
+    const per = [0, 0, 0];
+    LEVELS.forEach((L) => { per[L.zone]++; });
+    box.style.gridTemplateRows = `repeat(${Math.max(...per) + 1}, auto)`;
+    let zone = -1;
     LEVELS.forEach((L, i) => {
-      if (i % third === 0) {               // a heading over each column
+      if (L.zone !== zone) {               // a heading over each column
+        if (zone >= 0) for (let k = per[zone]; k < Math.max(...per); k++) box.append(document.createElement('i'));   // pad a short column
+        zone = L.zone;
         const h = document.createElement('div');
-        h.className = 'zone'; h.textContent = ['the meadow', 'the sky', 'space'][i / third] || '';
+        h.className = 'zone'; h.textContent = ['the meadow', 'the sky', 'space'][zone] || '';
         box.append(h);
       }
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = 'lvl' + (done.has(L.id) ? ' done' : '') + ' z' + (i < LEVELS.length / 3 ? 0 : i < 2 * LEVELS.length / 3 ? 1 : 2);
+      b.className = 'lvl' + (done.has(L.id) ? ' done' : '') + ' z' + L.zone;
       const n = document.createElement('b'); n.textContent = i + 1;
       const t = document.createElement('span'); t.textContent = L.name;
       b.append(n, t);
@@ -631,9 +639,11 @@
       // if that spot is inside something (flying head-first at a moon, say), tuck it in toward your middle
       const mid = centreOf(p);
       for (let k = 1; k > 0 && World.sd(pivot) < 0.25; k -= 0.25) pivot = V4.madd(mid, V4.sub(pivot, mid), k - 0.25);
-      // pull the camera in if something is in the way (a portal's throat counts)
-      let free = BOOM, t = 0.2;
-      for (let i = 0; i < 40 && t < BOOM; i++) {
+      // pull the camera in if something is in the way (a portal's throat counts). A level with
+      // its own, longer boom is one you watch from well back, and nothing pulls that in.
+      const far = S.far ? (World.level.boom || FAR_BOOM) : 0;
+      let free = far || BOOM, t = 0.2;
+      for (let i = 0; i < 40 && t < BOOM && !far; i++) {
         const q = V4.madd(pivot, L, -t);
         const d = World.sd(q);
         if (d < 0.2 || World.inThroat(q)) { free = Math.max(0.35, t - 0.1); break; }
@@ -948,7 +958,7 @@
 
   // ------------------------------------------------------------ HUD
   const el = {
-    ox: $('ox'), oy: $('oy'), oz: $('oz'), ow: $('ow'), pos: $('pos'), hearts: $('hearts'),
+    ox: $('ox'), oy: $('oy'), oz: $('oz'), ow: $('ow'), pos: $('pos'), mach: $('mach'), hearts: $('hearts'),
     banner: $('banner'), cross: $('cross'), target: $('target'), prompt: $('prompt'),
     lvlNum: $('lvl-num'), lvlName: $('lvl-name'), lvlTime: $('lvl-time'), lvlFalls: $('lvl-falls'), hint: $('hint'),
   };
@@ -1093,6 +1103,37 @@
     }
   }
 
+  /** The plane a machine turns in as two axis numbers, or null while it is between axes. */
+  function planeOf(me) {
+    const s = [0, 1, 2, 3].map((k) => me.frame[0][k] * me.frame[0][k] + me.frame[1][k] * me.frame[1][k]);
+    const idx = [0, 1, 2, 3].sort((a, b) => s[b] - s[a]);
+    return s[idx[1]] > 0.985 ? [idx[0], idx[1]].sort() : null;
+  }
+  const planeText = (me) => { const pl = planeOf(me); return pl ? pl.map((k) => 'xyzw'[k]).join('·') : 'tipping'; };
+
+  /** Under the heading readout: every machine in the level and the plane it turns in. */
+  function drawMachines() {
+    const ms = World.bodies.filter((b) => b.mech);
+    const key = ms.map((b) => b.name + ':' + planeText(b.mech)).join('|');
+    if (hudCache.mach === key) return;
+    hudCache.mach = key;
+    el.mach.textContent = '';
+    for (const b of ms) {
+      const row = document.createElement('div'), name = document.createElement('span'), val = document.createElement('span');
+      name.textContent = b.name;
+      const pl = planeOf(b.mech);
+      if (!pl) { val.textContent = 'tipping'; val.className = 'tip'; }
+      else pl.forEach((k, i) => {
+        const a = document.createElement('span');
+        a.className = 'ax-' + 'xyzw'[k]; a.textContent = 'xyzw'[k];
+        if (i) val.append('·');
+        val.append(a);
+      });
+      row.append(name, val);
+      el.mach.append(row);
+    }
+  }
+
   function updateHud(dt) {
     const p = player;
     // the orientation readout is your heading. Where up is plain w it is a unit vector in
@@ -1127,8 +1168,11 @@
     if (S.mode === 'play' && (hudTick++ & 3) === 0) aimPoint();
     setText(el.target, 'target', lock ? lock.T.name + ' · locked' : aimHit);
     const con = S.mode === 'play' ? nearConsole() : null;
+    const steers = (c) => World.bodies.find((b) => b.mech && b.mech.panel === c);
+    const what = (c) => { const b = steers(c); return b ? ' of the ' + b.name : ''; };
     setText(el.prompt, 'prompt', S.engaged ? 'E  let go   ·   K L   J Ø   I M   W S   push the marker'
-      : (con ? 'E  take the controls' : (S.mode === 'play' && adrift() ? 'weightless: W A S D and Space are jets, I / M pitch you' : '')));
+      : (con ? 'E  take the controls' + what(con) : (S.mode === 'play' && adrift() ? 'weightless: W A S D and Space are jets, I / M pitch you' : '')));
+    drawMachines();
     $('hud').classList.toggle('engaged', !!S.engaged);
     drawGlobe();
   }
