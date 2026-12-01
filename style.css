@@ -218,6 +218,8 @@ kbd {
 #levels .lvl.z2 { background: #e9e2f6; }
 #levels .lvl.done b { background: var(--y); color: #fff; }
 #levels .lvl.done span::after { content: " \2713"; color: var(--y); font-weight: 800; }
+#levels .lvl em { margin-left: auto; padding-left: 6px; font-style: normal; color: #d99a12; }
+#lvl-shard { color: #ffd23f; }
 #levels .lvl:hover { background: #fff3d4; }
 #levels .lvl:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
 #levels .lvl:focus-visible { outline: 3px solid var(--z); outline-offset: 2px; }

@@ -32,7 +32,9 @@ void main(){
     const cons = W.consoles, NCON = cons.length, NSW = W.plates.length;
     const freeWells = W.wells.filter((w) => !w.body), NW = freeWells.length;
     if (NB < 1 || NB > MAX_BODIES) throw new Error(`a level needs between 1 and ${MAX_BODIES} bodies (has ${NB})`);
-    const bit = (i) => `${2 ** i}u`;
+    // culling masks: one bit per curved, tilted or moving body, in two 32-bit words
+    const hit = (i) => (i < 32 ? `(gMS.x & ${2 ** i}u) != 0u` : `(gMS.y & ${2 ** (i - 32)}u) != 0u`);
+    const mark = (i) => (i < 32 ? `m.x |= ${2 ** i}u` : `m.y |= ${2 ** (i - 32)}u`);
 
     // --- one distance expression per body
     const centre = (b) => (b.dyn >= 0 ? `uDynC[${b.dyn}]` : v4(b.c0));
@@ -44,13 +46,13 @@ void main(){
     const solid = bodies.filter((b) => b.solid);
     const mapLines = solid.map((b) => (b.terrain
       ? `  { vec4 q = ${local(b)}; d = min(d, ${expr(b)}); }`
-      : `  if ((gMS & ${bit(b.obj)}) != 0u) { vec4 q = ${local(b)}; d = min(d, ${expr(b)}); }`)).join('\n');
+      : `  if (${hit(b.obj)}) { vec4 q = ${local(b)}; d = min(d, ${expr(b)}); }`)).join('\n');
     const idLines = solid.map((b) => {
       const body = `{ vec4 q = ${local(b)}; float dd = ${expr(b)}; if (dd < d) { d = dd; gId = ${ID_BODY + b.index}; gLoc = q; } }`;
-      return b.terrain ? `  ${body}` : `  if ((gMS & ${bit(b.obj)}) != 0u) ${body}`;
+      return b.terrain ? `  ${body}` : `  if (${hit(b.obj)}) ${body}`;
     }).join('\n');
     const maskLines = solid.filter((b) => !b.terrain).map((b) =>
-      `  oc = ${centre(b)} - ro; b = dot(oc, rd); if (dot(oc, oc) - b * b < ${f(b.br * b.br)} && b > ${f(-b.br)}) m |= ${bit(b.obj)};`).join('\n');
+      `  oc = ${centre(b)} - ro; b = dot(oc, rd); if (dot(oc, oc) - b * b < ${f(b.br * b.br)} && b > ${f(-b.br)}) ${mark(b.obj)};`).join('\n');
 
     // --- portals: rims are ordinary geometry, the faces are handled by the marcher
     const rimLines = PT.map((e, i) =>
@@ -184,7 +186,7 @@ const vec4 WELL_C[NW] = vec4[NW](${freeWells.map((w) => v4(w.at)).join(',')});
 const float WELL_R[NW] = float[NW](${freeWells.map((w) => f(Math.max(w.core, w.r0 * 0.5))).join(',')});` : ''}
 
 // Per-ray culling masks (which bodies / creatures this ray can possibly touch)
-uint gMS = 0u;
+uvec2 gMS = uvec2(0u);
 uint gMD = 0u;
 bool gHideHead = false;
 // Results of identify()
@@ -314,6 +316,9 @@ float sdDuneSlab(vec4 p, vec3 c, vec3 h, float top, float amp, float k, float bo
 }
 ${portalDecl}
 
+// ---------------------------------------------------------------- shapes the level brought with it
+${[...new Set(bodies.map((b) => (b.S && b.S.glsl) || '').filter(Boolean))].join('\n')}
+
 // ---------------------------------------------------------------- bodies
 float mapBodies(vec4 p){
   float d = 1e9;
@@ -411,8 +416,8 @@ ${NPT ? `  { float dr = sdRims(p); if (dr < d) { d = dr; gId = ${ID_RIM}; float 
   }
 }
 
-uint maskBodies(vec4 ro, vec4 rd){
-  uint m = 0u;
+uvec2 maskBodies(vec4 ro, vec4 rd){
+  uvec2 m = uvec2(0u);
   vec4 oc; float b;
 ${maskLines}
   return m;
@@ -686,6 +691,12 @@ ${NSW ? `    if (B_SW[i] >= 0) s = uSw[B_SW[i]];` : ''}
       c = mix(c, vec3(1.0), s * 0.5);
       glow = 0.45;
     }
+    return c;
+  }
+  if (look == 16) {                                  // a shard: a bright facet of gold that lights itself
+    float fc = abs(q.x) + abs(q.y) + abs(q.z) + abs(q.w);
+    c = mix(vec3(1.0, 0.80, 0.26), vec3(1.0, 0.97, 0.80), 0.5 + 0.5 * sin(fc * 34.0 + uTime * 3.0));
+    glow = 0.9;
     return c;
   }
   if (look == 15 && B_SHAPE[i] == 20) {              // a key: dark bar, bright thumb

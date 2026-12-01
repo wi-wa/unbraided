@@ -220,6 +220,14 @@ const World = (function () {
     },
   };
 
+  /** A level file may bring a shape of its own: addShape('name', { name, sd: (q, P) => distance,
+      gl: (P) => 'GLSL expression in vec4 q', br: (P) => bounding radius, glsl: 'GLSL helper functions' }).
+      sd and gl must describe the same solid. World.fmt.f / World.fmt.v4 write numbers and vectors as GLSL. */
+  function addShape(key, def) {
+    if (SHAPES[key] && SHAPES[key].id < 100) throw new Error(`shape "${key}" is built in`);
+    SHAPES[key] = { id: 100 + Object.keys(SHAPES).filter((k) => SHAPES[k].id >= 100 && k !== key).length, name: def.name || key, sd: def.sd, gl: def.gl, br: def.br, glsl: def.glsl || '' };
+  }
+
   // Palette (flat cartoon colours)
   const C = {
     coral: [0.95, 0.42, 0.35], teal: [0.18, 0.66, 0.66], mustard: [0.96, 0.74, 0.25],
@@ -239,7 +247,7 @@ const World = (function () {
      10 space-station plating   11 rail (a ring you ride on its outer face)   12 star
      13 pressure plate   14 gate   15 block you can carry */
   const LOOKS = { sand: 0, stone: 1, wall: 2, mover: 3, meadow: 4, sticky: 5, planet: 6, console: 7, machine: 8, scenery: 9, metal: 10, rail: 11, sun: 12,
-    plate: 13, gate: 14, block: 15 };
+    plate: 13, gate: 14, block: 15, shard: 16 };
 
   // ------------------------------------------------------------------
   // Sky / setting. Levels climb: a meadow, then open sky, then space.
@@ -304,12 +312,12 @@ const World = (function () {
     for (const [a, b, ang] of (spec.rot || [])) R0 = M4.mul(R0, M4.rot(a, b, ang));
     const identity = !(spec.rot && spec.rot.length) && !spec.frame;
     const P = (spec.P || []).concat([0, 0, 0, 0, 0, 0]).slice(0, Math.max(6, (spec.P || []).length));
-    const moving = !!(spec.move || spec.spin || spec.bob || spec.mech || spec.gate || spec.carry);
-    const lookName = spec.look || (spec.plate ? 'plate' : spec.gate ? 'gate' : spec.carry ? 'block'
+    const moving = !!(spec.move || spec.spin || spec.bob || spec.mech || spec.gate || spec.carry || spec.ride || spec.drive || spec.flow);
+    const lookName = spec.look || (spec.shard ? 'shard' : spec.plate ? 'plate' : spec.gate ? 'gate' : spec.carry ? 'block'
       : spec.move ? 'mover' : spec.mech ? 'machine' : spec.console ? 'console' : spec.gravity ? 'planet'
       : spec.sticky ? 'sticky' : spec.scenery ? 'scenery' : spec.shape === 'dune' ? 'sand' : ['meadow', 'stone', 'metal'][zone]);
     const c2 = Array.isArray(spec.col) && typeof spec.col[0] !== 'number' ? spec.col : [spec.col, spec.col];
-    const defCol = { meadow: 'grass', stone: 'stone', metal: 'steel', wall: 'brick', mover: 'mint', sticky: 'teal', planet: 'moss', console: 'cream', machine: 'steel', scenery: 'coral', sand: 'sand', rail: 'steel', sun: 'mustard', plate: 'pink', gate: 'pink', block: 'mustard' }[lookName];
+    const defCol = { meadow: 'grass', stone: 'stone', metal: 'steel', wall: 'brick', mover: 'mint', sticky: 'teal', planet: 'moss', console: 'cream', machine: 'steel', scenery: 'coral', sand: 'sand', rail: 'steel', sun: 'mustard', plate: 'pink', gate: 'pink', block: 'mustard', shard: 'mustard' }[lookName];
     return {
       shape: spec.shape, S, P, name: spec.name || (S ? S.name : 'dunes'),
       c: spec.at.slice(0, 4), c0: spec.at.slice(0, 4), R0, R: R0.slice(), M: M4.transpose(R0),
@@ -326,9 +334,16 @@ const World = (function () {
       gravity: spec.gravity || null, console: spec.console || null, mech: spec.mech || null,
       scenery: !!spec.scenery,
       // the kit: a plate you weigh down, a gate that plates open, a block you can carry
-      plate: spec.plate ? { id: spec.plate.id, r: spec.plate.r, hold: spec.plate.hold || 0, latch: !!spec.plate.latch, fit: spec.plate.fit || null, wrong: false, on: false, level: 0, timer: 0 } : null,
-      gate: spec.gate ? { when: [].concat(spec.gate.when), not: !!spec.gate.not, by: spec.gate.by.concat(0).slice(0, 4), time: spec.gate.time || 0.6, k: 0 } : null,
-      carry: spec.carry ? { held: false, on: null, local: null, Rl: null, up: UPW.slice() } : null,
+      plate: spec.plate ? { id: spec.plate.id, r: spec.plate.r, hold: spec.plate.hold || 0, latch: !!spec.plate.latch, fit: spec.plate.fit || null,
+        only: spec.plate.only || null, toggle: !!spec.plate.toggle, check: !!spec.plate.check, sensor: !!spec.plate.sensor, signal: false, wrong: false, on: false, was: false, level: 0, timer: 0 } : null,
+      gate: spec.gate ? { when: [].concat(spec.gate.when), not: !!spec.gate.not, any: !!spec.gate.any, by: spec.gate.by.concat(0).slice(0, 4), time: spec.gate.time || 0.6, k: 0 } : null,
+      carry: spec.carry ? { held: false, on: null, local: null, Rl: null, up: UPW.slice(), up0: spec.up ? V4.norm(spec.up.concat(0).slice(0, 4)) : null, fall: -1 } : null,
+      ride: spec.ride ? { name: spec.ride, on: null, M0: null, c0: null } : null,   // carried round by another body
+      ghost: !!spec.ghost,                    // drawn, but not there to bump into
+      drive: spec.drive || null,              // (b, ctx) => void: the level places it itself each step, by setting b.c and b.R
+      flow: spec.flow || null,                // (q, b) => velocity of its surface at the local point q (a conveyor)
+      data: spec.data || null,                // anything the level wants to keep with it
+      shard: spec.shard ? { got: false } : null,
       sw: -1,
       dune: spec.shape === 'dune' ? spec.dune : null,
     };
@@ -348,7 +363,7 @@ const World = (function () {
     const specs = [];
     for (const d of (def.pieces || [])) {
       const amp = d.dunes || 0, top = d.top || 0;
-      const bottom = d.bottom !== undefined ? d.bottom : top - (d.thick || 1.0) - amp;
+      const bottom = d.bottom !== undefined ? d.bottom : top - (d.thick || (amp ? 1.0 : 0.3)) - amp;
       if (amp) {
         specs.push({ shape: 'dune', at: [d.c[0], d.c[1], d.c[2], top], look: d.look, col: d.col,
           P: [d.h[0], d.h[1], d.h[2], top, amp, 1 / Math.sqrt(1 + (DUNE_G * amp) * (DUNE_G * amp)), bottom],
@@ -356,25 +371,37 @@ const World = (function () {
       } else {
         specs.push({ shape: 'box', at: [d.c[0], d.c[1], d.c[2], (top + bottom) / 2], P: [d.h[0], d.h[1], d.h[2], (top - bottom) / 2],
           look: d.look, col: d.col, move: d.move ? { by: d.move.by.concat(0).slice(0, 4), period: d.move.period, phase: d.move.phase || 0 } : null,
-          sticky: d.sticky, gate: d.gate, name: d.name });
+          sticky: d.sticky, gate: d.gate, name: d.name, ride: d.ride });
       }
     }
     for (const d of (def.solids || [])) specs.push(Object.assign({ shape: d.t, scenery: true }, d));
     for (const d of (def.bodies || [])) specs.push(d);
-    for (const d of (def.plates || [])) {
+    const addPlate = (d) => {
       // a plate is a low disc (a 3-ball of floor, a few centimetres high) lying on the ground at `at`
       const up = V4.norm((d.up || UPW).concat(0).slice(0, 4)), r = d.r || 0.6, fr = completeBasis([up]);
       specs.push({ shape: 'sphn', at: V4.madd(d.at.concat(0).slice(0, 4), up, 0.03), P: [r, 0.03], frame: d.up ? [fr[1], fr[2], fr[3], fr[0]] : undefined,
-        col: d.col, name: d.fit ? 'lock' : 'plate', look: 'plate', sticky: d.sticky, plate: { id: d.id, r, hold: d.hold, latch: d.latch, fit: d.fit ? { F: V4.norm(d.fit.F.concat(0).slice(0, 4)), R: V4.norm(d.fit.R.concat(0).slice(0, 4)) } : null } });
-    }
+        col: d.col, name: d.name || (d.fit ? 'lock' : 'plate'), look: 'plate', sticky: d.sticky, ride: d.ride,
+        plate: { id: d.id, r, hold: d.hold, latch: d.latch, only: d.only, toggle: d.toggle, check: d.check, sensor: d.sensor, fit: d.fit ? { F: V4.norm(d.fit.F.concat(0).slice(0, 4)), R: V4.norm(d.fit.R.concat(0).slice(0, 4)) } : null } });
+    };
+    for (const d of (def.plates || [])) addPlate(d);
+    // a checkpoint is a small plate that stays lit; you come back to the last one you stood on
+    (def.checks || []).forEach((d, i) => { const o = Array.isArray(d) ? { at: d } : d; addPlate(Object.assign({ id: '__check' + i, r: 0.45, latch: true, check: true, only: 'player', col: 'sky', name: 'checkpoint' }, o)); });
+    // the shard: one to a level, off the main way, for whoever wants it
+    if (def.shard) { const o = Array.isArray(def.shard) ? { at: def.shard } : def.shard;
+      specs.push({ shape: 'c16', at: o.at.concat(0).slice(0, 4), P: [0.34], spin: [[0, 3, 1.1], [1, 2, 0.7]], col: ['mustard', 'cream'], name: 'shard', shard: true, ghost: true }); }
     for (const d of (def.blocks || [])) {
       const h = d.size || 0.35;
-      specs.push({ shape: d.key ? 'key' : 'tess', at: d.at.concat(0).slice(0, 4), P: [h, h, h, h], frame: d.frame, col: d.col, name: d.name || (d.key ? 'key' : 'block'), carry: true });
+      specs.push({ shape: d.key ? 'key' : 'tess', at: d.at.concat(0).slice(0, 4), P: [h, h, h, h], frame: d.frame, col: d.col, name: d.name || (d.key ? 'key' : 'block'), carry: true, up: d.up });
     }
 
     bodies = specs.map((s) => makeBody(s, zone));
     bodies.forEach((b, i) => { b.index = i; b.phase = i * 1.7; });
-    dyn = bodies.filter((b) => b.moving);
+    for (const b of bodies) if (b.ride) {
+      b.ride.on = bodies.find((x) => x !== b && x.name === b.ride.name);
+      if (!b.ride.on) throw new Error(`level "${def.name}": "${b.name}" rides on "${b.ride.name}", which does not exist`);
+    }
+    const depth = (b) => (b.carry ? 100 : b.ride ? 1 + depth(b.ride.on) : 0);
+    dyn = bodies.filter((b) => b.moving).map((b, k) => [b, k]).sort((x, y) => depth(x[0]) - depth(y[0]) || x[1] - y[1]).map((x) => x[0]);
     dyn.forEach((b, k) => { b.dyn = k; });
     dynC = new Float32Array(dyn.length * 4);
     dynM = new Float32Array(dyn.length * 16);
@@ -385,7 +412,7 @@ const World = (function () {
       b.terrain = !b.moving && b.identity && (b.shape === 'box' || b.shape === 'dune');
       b.obj = b.terrain ? -1 : nObj++;
     }
-    if (nObj > 32) throw new Error(`level "${def.name}": at most 32 curved, tilted or moving bodies fit in the culling mask (has ${nObj})`);
+    if (nObj > 64) throw new Error(`level "${def.name}": at most 64 curved, tilted or moving bodies fit in the culling mask (has ${nObj})`);
 
     plates = bodies.filter((b) => b.plate);
     gates = bodies.filter((b) => b.gate);
@@ -411,7 +438,7 @@ const World = (function () {
     }
 
     wells = (def.wells || []).map((w) => ({ at: w.at.slice(0, 4), g0: w.g0, r0: w.r0, soi: w.soi, core: w.core || 0 }));
-    for (const b of bodies) if (b.gravity) wells.push({ at: b.c, g0: b.gravity.g0, r0: b.gravity.r0 || b.P[0], soi: b.gravity.soi, core: b.gravity.core || 0, corona: b.gravity.corona || 0, maxFall: b.gravity.maxFall || 0, body: b });
+    for (const b of bodies) if (b.gravity) wells.push({ at: b.c, g0: b.gravity.g0, r0: b.gravity.r0 || b.P[0], soi: b.gravity.soi, core: b.gravity.core || 0, body: b });
 
     /* Portals come in pairs. Each end is a 3-ball of radius r lying in the hyperplane
        through `at` with unit normal n (n points out of the face you walk into).
@@ -436,6 +463,7 @@ const World = (function () {
       const sweep = b.move ? b.move.by.map(abs) : b.gate ? b.gate.by.map(abs) : [0, 0, 0, 0];
       const r = (b.terrain && b.shape === 'box') ? b.P.slice(0, 4) : (b.shape === 'dune' ? [b.P[0], b.P[1], b.P[2], 2] : [b.br, b.br, b.br, b.br]);
       grow(b.c0, r.map((v, k) => v + sweep[k] + (k === 3 ? b.bob : 0)));
+      if (b.ride) { const R = V4.dist(b.c0, b.ride.on.c0) + b.br; grow(b.ride.on.c0, [R, R, R, R]); }
     }
     for (const p of portals) grow(p.c, [p.r, p.r, p.r, p.r]);
     const centre = lo.map((v, k) => (v + hi[k]) / 2);
@@ -510,6 +538,7 @@ const World = (function () {
   function place(tl, t, dt, count) {
     dyn.forEach((b, k) => {
       if (count) { b.cPrev = b.c.slice(); b.RPrev = b.R; }
+      if (b.ride) { b.c = b.c0.slice(); if (!b.mech && !b.spin) b.R = b.R0; }     // its own pose first; where it has been carried to comes after
       if (b.move) {
         const m = b.move, a = 2 * Math.PI / m.period * tl + (m.phase || 0), s = Math.sin(a);
         b.c = b.c0.map((v, i) => v + m.by[i] * s);
@@ -550,11 +579,20 @@ const World = (function () {
       }
       if (b.gate) {
         // a gate slides aside while every plate it waits for is down
-        const G = b.gate, want = (G.plates.every((pl) => pl.plate.on) !== G.not) ? 1 : 0;
+        const G = b.gate, want = ((G.any ? G.plates.some((pl) => pl.plate.on) : G.plates.every((pl) => pl.plate.on)) !== G.not) ? 1 : 0;
         G.k = count ? clamp(G.k + Math.sign(want - G.k) * dt / G.time, 0, 1) : want;
         const e = G.k * G.k * (3 - 2 * G.k);
         b.c = b.c0.map((v, i) => v + G.by[i] * e);
       }
+      if (b.drive) { b.drive(b, { t: tl, dt, World: api }); b.M = M4.transpose(b.R); }
+      if (b.ride) {
+        // carried round by what it rides on: wherever that has gone since the level began, this has gone too
+        const on = b.ride.on;
+        if (!b.ride.M0) { b.ride.M0 = on.M.slice(); b.ride.c0 = on.c.slice(); }
+        b.c = V4.add(on.c, M4.apply(on.R, M4.apply(b.ride.M0, V4.sub(b.c, b.ride.c0))));
+        b.R = M4.mul(on.R, M4.mul(b.ride.M0, b.R)); b.M = M4.transpose(b.R);
+      }
+      if (b.shard && b.shard.got) b.c = [1e4, 1e4, 1e4, 1e4];
       if (b.carry && !b.carry.held && b.carry.on && b.carry.on.dyn >= 0) {
         // a block put down on something that moves goes with it (the carrier comes first in the list)
         const on = b.carry.on;
@@ -573,13 +611,14 @@ const World = (function () {
   // ------------------------------------------------------------------
   /** Everything back as the level starts: plates up, gates shut, blocks where they began. */
   function resetKit() {
-    for (const b of plates) Object.assign(b.plate, { on: false, wrong: false, level: 0, timer: 0 });
-    for (const b of blocks) { b.c = b.c0.slice(); b.R = b.R0.slice(); b.M = M4.transpose(b.R0); b.solid = true; b.carry.held = false; }
-    for (const b of blocks) rest(b);
+    for (const b of plates) Object.assign(b.plate, { on: false, was: false, signal: false, wrong: false, level: 0, timer: 0 });
+    for (const b of blocks) { b.c = b.c0.slice(); b.R = b.R0.slice(); b.M = M4.transpose(b.R0); b.solid = true; b.carry.held = false; b.carry.fall = -1; }
+    for (const b of blocks) rest(b, b.carry.up0);
+    for (const b of bodies) if (b.shard) b.shard.got = false;
   }
   /** Note what a block is resting on, so that it rides along if that moves. */
-  function rest(b) {
-    const up = upAt(b.c), foot = V4.madd(b.c, up, -(b.P[0] + 0.06));
+  function rest(b, upGiven) {
+    const up = upGiven || upAt(b.c), foot = V4.madd(b.c, up, -(b.P[0] + 0.06));
     b.solid = false;
     const d = sd(foot), on = d < 0.12 ? lastBody : null;
     b.solid = true;
@@ -592,14 +631,32 @@ const World = (function () {
     for (const b of plates) {
       const P = b.plate, up = [b.R[12], b.R[13], b.R[14], b.R[15]], top = V4.madd(b.c, up, 0.03);
       // a lock (a plate with `fit`) takes only a key lying the way round it asks for: nose along F, thumb along R
-      let down = !P.fit && grounded && V4.dist(feet, top) < P.r + 0.12, wrong = false;
-      for (const k of blocks) if (!k.carry.held && V4.dist(V4.madd(k.c, k.carry.up, -k.P[0]), top) < P.r + 0.2) {
+      let down = !P.fit && P.only !== 'block' && grounded && V4.dist(feet, top) < P.r + 0.12, wrong = false;
+      if (P.sensor) down = !!P.signal;       // a sensor is switched by the level's own tick()
+      else if (P.only !== 'player') for (const k of blocks) if (!k.carry.held && k.carry.fall < 0 && V4.dist(V4.madd(k.c, k.carry.up, -k.P[0]), top) < P.r + 0.2) {
         if (!P.fit || (k.shape === 'key' && V4.dot(k.R.slice(0, 4), P.fit.F) > 0.9 && V4.dot(k.R.slice(4, 8), P.fit.R) > 0.9)) down = true; else wrong = true;
       }
-      if (down) { P.on = true; P.timer = P.hold; }
+      if (P.toggle) { if (down && !P.was) P.on = !P.on; }          // a switch: each new press turns it over
+      else if (down) { P.on = true; P.timer = P.hold; }
       else if (!P.latch) { if (P.timer > 0) P.timer -= dt; else P.on = false; }
+      P.was = down;
       P.wrong = wrong && !P.on;
       P.level += ((P.on ? 1 : 0) - P.level) * min(1, dt * 12);
+    }
+    // where "down" can change, a block that is not being carried falls to whatever is now below it
+    for (const b of blocks) {
+      if (b.carry.fall < 0 || b.carry.held) continue;
+      b.carry.fall += gravG * dt;
+      let left = b.carry.fall * dt;
+      b.solid = false;
+      while (left > 0) {
+        const d = sd(V4.madd(b.c, gdown, b.P[0])), stepLen = min(left, max(d - 0.005, 0), 0.2);
+        if (d < 0.012) { left = -1; break; }
+        b.cPrev = b.c; b.c = V4.madd(b.c, gdown, stepLen); left -= max(stepLen, 0.004);
+      }
+      b.solid = true;
+      dynC.set(b.c, b.dyn * 4);
+      if (left < 0) { b.carry.fall = -1; rest(b, V4.scale(gdown, -1)); }
     }
   }
   /** The block within reach of the point p, if any. */
@@ -620,7 +677,7 @@ const World = (function () {
     b.carry.held = false; b.solid = true;
     hold(b, b.c0, b.R0.slice());
     b.cPrev = b.c.slice(); b.RPrev = b.R;
-    rest(b);
+    rest(b, b.carry.up0);
   }
   /** Set a carried block down with its middle at c. False if there is no room or no floor there. */
   function putDown(b, c, up) {
@@ -632,7 +689,7 @@ const World = (function () {
     b.carry.held = false; b.solid = true;
     hold(b, p, b.R);
     b.cPrev = b.c.slice(); b.RPrev = b.R;
-    rest(b);
+    rest(b, up);
     return true;
   }
   /** Put everything where it is at level time tl, without counting it as motion. */
@@ -642,11 +699,13 @@ const World = (function () {
     for (const c of consoles) c.last = nearAxis(c.marker || c.console.marker || [0, 0, 1, 0]);
     for (const b of dyn) if (b.mech) mechFrame(b);
     resetKit();
+    if (level.reset) level.reset({ World: api });
     place(tl, tl, 0, false);
   }
   /** Advance to global time t / level time tl; dt is the step that got us here. */
   function update(t, tl, dt) {
     trailConsoles();
+    if (level.tick) level.tick({ t: tl === undefined ? t : tl, dt: dt || 0, World: api });
     place(tl === undefined ? t : tl, t, dt || 0, !!dt);
     for (let i = 0; i < portals.length; i += 2) if (portals[i].panel || portals[i + 1].panel) aimPortals(portals[i], portals[i + 1]);
   }
@@ -655,8 +714,8 @@ const World = (function () {
   function velAt(b, p, dt) {
     if (!b || b.dyn < 0 || !dt) return [0, 0, 0, 0];
     const q = M4.apply(b.M, V4.sub(p, b.c));
-    const was = V4.add(b.cPrev, M4.apply(b.RPrev, q));
-    return V4.scale(V4.sub(p, was), 1 / dt);
+    const was = V4.add(b.cPrev, M4.apply(b.RPrev, q)), v = V4.scale(V4.sub(p, was), 1 / dt);
+    return b.flow ? V4.add(v, M4.apply(b.R, b.flow(q, b))) : v;
   }
 
   // ------------------------------------------------------------------
@@ -675,7 +734,7 @@ const World = (function () {
   function sd(p) {
     let d = 1e9; lastBody = null;
     for (const b of bodies) {
-      if (!b.solid) continue;
+      if (!b.solid || b.ghost) continue;
       if (hyp(p[0] - b.c[0], p[1] - b.c[1], p[2] - b.c[2], p[3] - b.c[3]) - b.br > d) continue;
       const dd = sdBody(b, p);
       if (dd < d) { d = dd; lastBody = b; }
@@ -726,11 +785,6 @@ const World = (function () {
     for (const w of wells) if (w.core > 0 && V4.dist(p, w.at) < w.core) return true;
     return false;
   }
-  /** True inside a star's corona: survivable on a rail, not for long in free fall. */
-  function inCorona(p) {
-    for (const w of wells) if (w.corona > 0 && V4.dist(p, w.at) < w.corona) return true;
-    return false;
-  }
   /** The signed axis direction nearest to v. */
   function nearAxis(v) {
     let k = 0;
@@ -751,7 +805,10 @@ const World = (function () {
       if (d < -0.5) { const k = last.findIndex((v) => v === 0), mid = [0, 0, 0, 0]; mid[k] = 1; trail.push({ c, to: mid }); }
       trail.push({ c, to: a });
       c.last = a;
-      if (c.console.gravity && gravMode === 'dir') gdown = a.slice();   // this sphere says which way is down
+      if (c.console.gravity && gravMode === 'dir') {                   // this sphere says which way is down
+        gdown = a.slice();
+        for (const b of blocks) if (!b.carry.held) { b.carry.fall = 0; b.carry.on = null; }
+      }
     }
   }
   /** Which way is up at p: against gravity, or +w where there is none to speak of. */
@@ -804,19 +861,23 @@ const World = (function () {
   const portalPoint = (e, p) => V4.add(portals[e.other].c, M4.apply(e.map, V4.sub(p, e.c)));
   const portalVec = (e, v) => M4.apply(e.map, v);
 
-  return {
-    DUNE, DUNE_G, SHAPES, LOOKS, duneU, load, update, resetMotion, velAt,
+  const api = {
+    DUNE, DUNE_G, SHAPES, LOOKS, duneU, load, update, resetMotion, velAt, addShape, fmt: { f, v4 }, C,
+    plate: (id) => { const b = plates.find((x) => x.plate.id === id); return b ? b.plate : null; },
+    body: (name) => bodies.find((b) => b.name === name) || null,
+    console: (id) => consoles.find((b) => b.console.id === id) || null,
     sd, sdBody, grad, normal, normalOf, bodyAt, gravity, upAt, inCore,
     stepKit, blockNear, pickUp, hold, putDown, dropHome,
-    get plates() { return plates; }, get gates() { return gates; }, get blocks() { return blocks; },
+    get plates() { return plates; }, get shards() { return bodies.filter((b) => b.shard); }, get gates() { return gates; }, get blocks() { return blocks; },
     portalCrossed, inThroat, portalPoint, portalVec,
     get lastBody() { return lastBody; },
     get level() { return level; }, get theme() { return theme; }, get bodies() { return bodies; },
     get dyn() { return dyn; }, get dynC() { return dynC; }, get dynM() { return dynM; },
     get movers() { return bodies.filter((b) => b.move); },
-    get portals() { return portals; }, get wells() { return wells; }, get consoles() { return consoles; }, get gdown() { return gdown; }, inCorona, nearAxis,
+    get portals() { return portals; }, get wells() { return wells; }, get consoles() { return consoles; }, get gdown() { return gdown; }, nearAxis,
     get gravMode() { return gravMode; },
     get goal() { return goal; }, get goalUp() { return goalUp; }, get start() { return start; },
     get bounds() { return bounds; }, get killW() { return killW; },
   };
+  return api;
 })();

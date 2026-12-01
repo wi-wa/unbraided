@@ -67,7 +67,7 @@
     level: 0, loaded: -1, levelTime: 0, falls: 0,
     combat: false, score: 0, free: false, far: false, carrying: null,
     engaged: null,                     // the control sphere you have hold of, if any
-    firstPerson: false, ghost: true, hurtFx: 0, heat: 0, shake: 0, bannerT: 0,
+    firstPerson: false, ghost: true, hurtFx: 0, check: null, shake: 0, bannerT: 0,
   };
   const player = {};
   let monsters = [], bolts = [], poofs = [];
@@ -79,6 +79,10 @@
   for (const key of ['anakata.done', 'tesseract.done', 'unbraided.done']) {
     try { JSON.parse(localStorage.getItem(key) || '[]').forEach((id) => done.add(id)); } catch (e) { /* no storage */ }
   }
+  // the optional shards found so far, by level id
+  const shards = new Set();
+  try { JSON.parse(localStorage.getItem('unbraided.shards') || '[]').forEach((id) => shards.add(id)); } catch (e) { /* no storage */ }
+  function saveShards() { try { localStorage.setItem('unbraided.shards', JSON.stringify([...shards])); } catch (e) { /* ignore */ } }
   function saveDone() { try { localStorage.setItem('unbraided.done', JSON.stringify([...done])); } catch (e) { /* ignore */ } }
 
   // ------------------------------------------------------------ sound
@@ -223,13 +227,13 @@
       hp: MAXHP, phase: 0, fireT: 0, fireCool: 0, invuln: 0,
     });
     tidy(player);
-    S.engaged = null; S.carrying = null; S.heat = 0;
+    S.engaged = null; S.carrying = null;
     cam.boom = S.far ? (World.level.boom || FAR_BOOM) : BOOM;
   }
 
   function startLevel(i) {
     loadWorld(i);
-    Object.assign(S, { level: i, levelTime: 0, falls: 0, score: 0, hurtFx: 0, heat: 0, shake: 0, bannerT: 0, far: !!World.level.boom });
+    Object.assign(S, { level: i, levelTime: 0, falls: 0, score: 0, hurtFx: 0, shake: 0, bannerT: 0, far: !!World.level.boom, check: null });
     for (const c of World.consoles) c.marker = V4.norm((c.console.marker || [0, 0, 1, 0]).slice());
     World.resetMotion(0);
     monsters = []; bolts = []; poofs = [];
@@ -246,15 +250,21 @@
     showBanner(`LEVEL ${i + 1}`, World.level.name);
   }
 
-  function respawn() {
-    S.falls++;
+  function respawn(why) {
+    S.falls++; S.why = why || '';
     // back to the start point. Where gravity is plain "down" you keep facing the way you
     // chose; where up itself can change, you get the starting frame back.
     const keep = { F: player.F, R: player.R, A: player.A, U: player.U, pitch: player.pitch };
     if (S.carrying) World.dropHome(S.carrying);           // what you were carrying goes back where it came from
     placeAtStart();
     if (!S.free) Object.assign(player, keep);
-    showBanner('whoops', 'back to the start');
+    if (S.check) {
+      // back to the last checkpoint stood on, facing the way you were when you reached it
+      const b = S.check.plate, up = [b.R[12], b.R[13], b.R[14], b.R[15]];
+      Object.assign(player, { pos: V4.madd(b.c, up, 0.05), F: S.check.F.slice(), R: S.check.R.slice(), A: S.check.A.slice(), U: S.check.U.slice(), groundN: S.check.U.slice(), stickN: S.check.U.slice() });
+      tidy(player);
+    }
+    showBanner(why === 'star' ? 'into the star' : why === 'adrift' ? 'lost in space' : 'whoops', S.check ? 'back to the checkpoint' : 'back to the start');
     Sfx.fall();
   }
 
@@ -303,10 +313,13 @@
       const n = document.createElement('b'); n.textContent = i + 1;
       const t = document.createElement('span'); t.textContent = L.name;
       b.append(n, t);
+      if (L.shard) { const d = document.createElement('em'); d.textContent = shards.has(L.id) ? '◆' : '◇'; b.append(d); }
       b.addEventListener('click', () => { Sfx.unlock(); startLevel(i); });
       box.append(b);
     });
     $('start-n').textContent = nextLevelIndex() + 1;
+    const withShard = LEVELS.filter((L) => L.shard);
+    $('shard-n').textContent = withShard.length ? `◆ ${withShard.filter((L) => shards.has(L.id)).length} of ${withShard.length} shards` : '';
   }
 
   // ------------------------------------------------------------ frames and turning
@@ -638,20 +651,13 @@
 
     // --- lost: fallen below everything, or drifted off into space
     const B = World.bounds;
-    if (World.gravMode === 'down' ? p.pos[3] < World.killW : (V4.dist(p.pos, B.centre) > B.radius + 14 || World.inCore(centreOf(p)))) respawn();
+    if (World.gravMode === 'down' ? p.pos[3] < World.killW : V4.dist(p.pos, B.centre) > B.radius + 14) respawn(World.gravMode === 'wells' ? 'adrift' : 'fell');
+    else if (World.gravMode !== 'down' && World.inCore(centreOf(p))) respawn('star');
     // spheres that set which way is down all show it, and changing it takes the sphere out of your hands
     if (World.gravMode === 'dir') {
       if (S.engaged && S.engaged.console.gravity && V4.dot(S.gdown || World.gdown, World.gdown) < 0.5) { S.engaged = null; Sfx.engage(); }
       S.gdown = World.gdown.slice();
       for (const c of World.consoles) if (c.console.gravity && c !== S.engaged) c.marker = World.gdown.slice();
-    }
-    // a corona can be crossed on a rail, or in a short drop from one rail to the next; not in free fall
-    if (World.inCorona(centreOf(p)) && !p.grounded) { S.heat += dt / 1.1; if (S.heat >= 1) { S.why = 'heat'; respawn(); } }
-    else S.heat = Math.max(0, S.heat - dt * 2.5);
-    // and nothing survives falling toward a star faster than its limit: one ring down at a time
-    if (!p.grounded) for (const w of World.wells) if (w.maxFall) {
-      const r = V4.sub(p.pos, w.at), d = V4.len(r);
-      if (d < w.soi && -V4.dot(p.vel, r) / d > w.maxFall) { S.why = 'fall ' + (-V4.dot(p.vel, r) / d).toFixed(1) + ' at r ' + d.toFixed(1); respawn(); break; }
     }
   }
 
@@ -999,7 +1005,7 @@
   const el = {
     ox: $('ox'), oy: $('oy'), oz: $('oz'), ow: $('ow'), pos: $('pos'), mach: $('mach'), hearts: $('hearts'),
     banner: $('banner'), cross: $('cross'), target: $('target'), prompt: $('prompt'),
-    lvlNum: $('lvl-num'), lvlName: $('lvl-name'), lvlTime: $('lvl-time'), lvlFalls: $('lvl-falls'), hint: $('hint'),
+    lvlNum: $('lvl-num'), lvlName: $('lvl-name'), lvlTime: $('lvl-time'), lvlFalls: $('lvl-falls'), lvlShard: $('lvl-shard'), hint: $('hint'),
   };
   const hudCache = {};
   let hudTick = 0;
@@ -1187,6 +1193,7 @@
     setText(el.lvlName, 'lvlName', World.level.name);
     setText(el.lvlTime, 'lvlTime', S.levelTime.toFixed(1));
     setText(el.lvlFalls, 'lvlFalls', String(S.falls));
+    setText(el.lvlShard, 'lvlShard', !World.level.shard ? '' : (shards.has(World.level.id) ? 'SHARD ◆' : 'SHARD ◇'));
     setText(el.hint, 'hint', World.level.hint || '');
     if (S.combat) {
       const hp = Math.max(0, p.hp);
@@ -1274,7 +1281,7 @@
         fd.poofP[i * 2 + 1] = 1 - k * k;
       } else fd.poofP[i * 2 + 1] = 0;
     }
-    fd.hurt = Math.max(S.hurtFx, Math.min(1, S.heat * 1.2));
+    fd.hurt = S.hurtFx;
     fd.dim = S.mode === 'play' ? 0 : (S.mode === 'title' ? 0.25 : 0.45);
     return fd;
   }
@@ -1312,6 +1319,14 @@
     World.stepKit(dt, player.pos, player.grounded);
     if (World.plates.some((b, i) => b.plate.on !== was[i])) Sfx.plate();
     else if (!wrongWas && World.plates.some((b) => b.plate.wrong)) Sfx.nope();
+    World.plates.forEach((b, i) => {
+      if (b.plate.check && b.plate.on && !was[i]) S.check = { plate: b, F: player.F.slice(), R: player.R.slice(), A: player.A.slice(), U: player.U.slice() };
+    });
+    for (const b of World.shards) {
+      if (b.shard.got || V4.dist(centreOf(player), b.c) > 1.1) continue;
+      b.shard.got = true; shards.add(World.level.id); saveShards();
+      Sfx.unlock(); showBanner('a shard', 'found');
+    }
     World.update(S.time, S.levelTime, dt);
     updatePlayer(dt);
     carryBlock();
@@ -1371,7 +1386,7 @@
     if (TEST) {
       // deterministic hooks for automated checks; the page is driven manually via __game.tick()
       window.__game = {
-        S, player, cam, MT, LEVELS, PARTS, done, tick, startLevel, toMenu, setMode, spawnMonsterAt, fire, keys, findLock, tidy, toggleEngage, adrift,
+        S, player, cam, MT, LEVELS, done, shards, tick, startLevel, toMenu, setMode, spawnMonsterAt, fire, keys, findLock, tidy, toggleEngage, adrift,
         /** advance the simulation n steps without drawing */
         sim(dt, n) { for (let i = 0; i < n && S.mode === 'play'; i++) update(dt); },
         get monsters() { return monsters; }, get bolts() { return bolts; },

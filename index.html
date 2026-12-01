@@ -12,7 +12,7 @@
 <div id="hud" class="hidden">
   <div id="stats" class="panel">
     <div class="lvl"><b id="lvl-num">LEVEL 1</b><span id="lvl-name"></span></div>
-    <div class="row"><span>TIME <b id="lvl-time">0.0</b></span><span>FALLS <b id="lvl-falls">0</b></span></div>
+    <div class="row"><span>TIME <b id="lvl-time">0.0</b></span><span>FALLS <b id="lvl-falls">0</b></span><span id="lvl-shard"></span></div>
     <div id="hearts" aria-label="health"></div>
     <div id="hint"></div>
   </div>
@@ -64,6 +64,7 @@
     <p class="tip"><span class="sw gd"></span> The beacon is gold when it is in your slice. <span class="sw cy"></span> Cyan or <span class="sw mg"></span> magenta means it is beside your slice: turn <kbd>J</kbd> for cyan, <kbd>Ø</kbd> for magenta. <span class="dim">Turns click onto the axes. Ø is the key to the right of L.</span></p>
     <div id="levels" role="group" aria-label="levels"></div>
     <p class="go">press <kbd>Enter</kbd> to play level <span id="start-n">1</span></p>
+    <p class="dim" id="shard-n"></p>
   </div>
 
   <div class="card small hidden" id="card-pause">
@@ -93,7 +94,37 @@
 
 <script src="js/math4.js"></script>
 <script src="js/world.js"></script>
-<script src="js/levels.js"></script>
+<script src="js/levels/_kit.js"></script>
+<script src="js/levels/dune-hop.js"></script>
+<script src="js/levels/around-the-corner.js"></script>
+<script src="js/levels/there-and-back.js"></script>
+<script src="js/levels/long-way-round.js"></script>
+<script src="js/levels/the-wall.js"></script>
+<script src="js/levels/the-bend.js"></script>
+<script src="js/levels/the-ferry.js"></script>
+<script src="js/levels/now-you-see-it.js"></script>
+<script src="js/levels/past-the-wall.js"></script>
+<script src="js/levels/fling.js"></script>
+<script src="js/levels/aim.js"></script>
+<script src="js/levels/carousel.js"></script>
+<script src="js/levels/up-the-wall.js"></script>
+<script src="js/levels/mobius.js"></script>
+<script src="js/levels/left-hand.js"></script>
+<script src="js/levels/the-chain.js"></script>
+<script src="js/levels/lighthouse.js"></script>
+<script src="js/levels/branch-point.js"></script>
+<script src="js/levels/roots.js"></script>
+<script src="js/levels/the-node.js"></script>
+<script src="js/levels/small-world.js"></script>
+<script src="js/levels/spin.js"></script>
+<script src="js/levels/docking.js"></script>
+<script src="js/levels/eight-rooms.js"></script>
+<script src="js/levels/klein.js"></script>
+<script src="js/levels/tesseract.js"></script>
+<script src="js/levels/which-way-is-down.js"></script>
+<script src="js/levels/two-wheels.js"></script>
+<script src="js/levels/perihelion.js"></script>
+<script src="js/levels/_order.js"></script>
 <script src="js/shaders.js"></script>
 <script src="js/renderer.js"></script>
 <script src="js/game.js"></script>
