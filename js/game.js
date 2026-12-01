@@ -1352,7 +1352,7 @@
     if (TEST) {
       // deterministic hooks for automated checks; the page is driven manually via __game.tick()
       window.__game = {
-        S, player, cam, MT, LEVELS, done, tick, startLevel, toMenu, setMode, spawnMonsterAt, fire, keys, findLock, tidy, toggleEngage, adrift,
+        S, player, cam, MT, LEVELS, PARTS, done, tick, startLevel, toMenu, setMode, spawnMonsterAt, fire, keys, findLock, tidy, toggleEngage, adrift,
         /** advance the simulation n steps without drawing */
         sim(dt, n) { for (let i = 0; i < n && S.mode === 'play'; i++) update(dt); },
         get monsters() { return monsters; }, get bolts() { return bolts; },

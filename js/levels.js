@@ -26,7 +26,10 @@
    When laying out a route, check that no two platforms the route is NOT meant to join
    end up within a held jump of each other in the same row.
 
-   The levels:
+   The levels are written below as PARTS, in the order they were first made; the list at
+   the very bottom of this file says which are played, in what order, and which are joined.
+
+   The parts:
      plain platforming ....... 1
      the path turns hidden ... 2 (no jumps)   3 (with jumps)   4 (other way, and back)
      the detour .............. 5 (no jumps)   6 (stepping stones)
@@ -65,7 +68,7 @@
 
 const HALF_PI = Math.PI / 2;
 
-const LEVELS = [
+const PARTS = [
   // ------------------------------------------------------------------ 1
   // Plain 3D platforming: everything is thick along z, so the starting slice shows it all.
   // Gap, step, right turn, two more hops, left turn, a last gap down onto a second island.
@@ -727,3 +730,57 @@ const LEVELS = [
     ],
   },
 ];
+
+/* The early game was first written as fifteen short levels, one idea each. Several of them
+   are now played back to back as one: join(A, B) lays B out beyond A's goal platform (which
+   becomes a landing half way) and keeps A's start and B's goal. */
+function join(A, B, meta) {
+  const top = (d) => d.top || 0;
+  const under = (L, pt) => L.pieces.filter((d) => !d.move && Math.abs(pt[0] - d.c[0]) <= d.h[0] && Math.abs(pt[1] - d.c[1]) <= d.h[1] && Math.abs(pt[2] - d.c[2]) <= d.h[2])
+    .sort((a, b) => top(b) - top(a))[0];
+  const ga = under(A, A.goal), sb = under(B, B.start.at), gap = meta.gap || 0;
+  const off = [ga.c[0] + ga.h[0] + gap + sb.h[0] - sb.c[0], ga.c[1] - sb.c[1], ga.c[2] - sb.c[2], top(ga) - top(sb)];
+  const pieces = A.pieces.slice();
+  if (gap) pieces.push({ c: [ga.c[0] + ga.h[0] + gap / 2, ga.c[1], ga.c[2]], h: [gap / 2, Math.min(ga.h[1], sb.h[1], 1.0), Math.min(ga.h[2], sb.h[2], 1.0)], top: top(ga), thick: 0.6, col: 'cream' });
+  for (const d of B.pieces) {
+    const e = Object.assign({}, d, { c: [d.c[0] + off[0], d.c[1] + off[1], d.c[2] + off[2]], top: top(d) + off[3] });
+    if (d.bottom !== undefined) e.bottom = d.bottom + off[3];
+    pieces.push(e);
+  }
+  const solids = (A.solids || []).concat((B.solids || []).map((d) => Object.assign({}, d, { at: d.at.map((v, k) => v + off[k]) })));
+  const out = Object.assign({}, A, { goal: [B.goal[0] + off[0], B.goal[1] + off[1], B.goal[2] + off[2]], pieces, solids, joined: off, parts: [A.id, B.id, A.goal, B.start.at] }, meta);
+  delete out.gap;
+  return out;
+}
+
+const LEVELS = (function () {
+  const P = {};
+  for (const L of PARTS) P[L.id] = L;
+  const at = (id, zone) => Object.assign({}, P[id], { zone });
+  return [
+    // ---- the meadow: the hidden direction, and things that move along it
+    at('dune-hop', 0),
+    join(P['around-the-corner'], P['hidden-turn'], { zone: 0,
+      hint: 'The walkway seems to stop. It does not: it goes on in the one ground direction your screen is not showing. J and Ø swing your view round into that direction, a quarter turn at a click. Beyond the first walkway there are gaps to jump as well.',
+      lesson: 'The platforms you could not see were never far away. Your screen shows a flat cut through the ground, and they were not in that cut until you turned it.' }),
+    at('there-and-back', 0),
+    join(P['long-way-round'], P['stepping-stones'], { zone: 0,
+      hint: 'Far too wide to jump, in this slice. A gap has a size along the hidden direction too, and there is floor beside each of these. Not always on the same side.',
+      lesson: 'Each gap was only a few metres long along z. Three quarter-turns make a detour: sideways through z, across, and back.' }),
+    join(P['the-wall'], P['two-walls'], { zone: 0, gap: 3, id: 'the-wall', name: 'Three Walls',
+      hint: 'A wall with no way over and no way round, in three dimensions. Then two more, which do not end on the same side.',
+      lesson: 'A wall that looks endless in your slice can stop a few metres away along z. Each of these stopped somewhere different, so each had to be passed on its own side.' }),
+    at('the-bend', 0),
+    join(P['the-ferry'], P['hidden-ferry'], { zone: 0,
+      hint: 'The striped platforms are ferries. The first two run along x, where you can watch the whole trip. After that there seems to be no ferry at all.',
+      lesson: 'A ferry carries you, and a jump from it keeps its speed. The third one ran along z: once you faced that way it was a ferry like the others.' }),
+    join(P['now-you-see-it'], P['both-ways'], { zone: 0,
+      hint: 'The platform ahead slides along the hidden direction, so it is on your screen only while it passes through your slice. You can ride it without ever turning. Later ones go the other way, or have to be faced.',
+      lesson: 'You travelled along z without turning: the lifts carried you, and your slice came with you. That is why whole platforms vanished and appeared.' }),
+    at('past-the-wall', 0),
+    // ---- the sky: tools
+    at('fling', 1), at('carousel', 1), at('up-the-wall', 1), at('mobius', 1),
+    // ---- space
+    at('small-world', 2), at('docking', 2), at('klein', 2), at('tesseract', 2), at('two-wheels', 2),
+  ];
+})();
