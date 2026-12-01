@@ -259,6 +259,7 @@ const World = (function () {
   // ------------------------------------------------------------------
   let level = null, theme = setting(0, 0), bodies = [], dyn = [], dynC = new Float32Array(0), dynM = new Float32Array(0);
   let trail = [];
+  let gdown = [0, 0, 0, -1];          // which way things fall, in a level whose gravity is { type: 'dir' }
   let portals = [], wells = [], consoles = [], gravMode = 'down', gravG = 12.5;
   let plates = [], gates = [], blocks = [];
   let goal = [0, 0, 0, 0], goalUp = UPW, start = null, bounds = null, killW = -10;
@@ -624,6 +625,7 @@ const World = (function () {
   /** Put everything where it is at level time tl, without counting it as motion. */
   function resetMotion(tl) {
     trail = [];
+    gdown = V4.norm(((level.gravity && level.gravity.down) || [0, 0, 0, -1]).slice());
     for (const c of consoles) c.last = nearAxis(c.marker || c.console.marker || [0, 0, 1, 0]);
     for (const b of dyn) if (b.mech) mechFrame(b);
     resetKit();
@@ -694,6 +696,7 @@ const World = (function () {
       stand on: a bare well tugs at you but does not tell your feet which way is down. */
   function gravity(p, ground) {
     if (gravMode === 'down') return [0, 0, 0, -gravG];
+    if (gravMode === 'dir') return V4.scale(gdown, gravG);
     const g = [0, 0, 0, 0];
     for (const w of wells) {
       if (ground && !w.body) continue;
@@ -735,6 +738,7 @@ const World = (function () {
       if (d < -0.5) { const k = last.findIndex((v) => v === 0), mid = [0, 0, 0, 0]; mid[k] = 1; trail.push({ c, to: mid }); }
       trail.push({ c, to: a });
       c.last = a;
+      if (c.console.gravity && gravMode === 'dir') gdown = a.slice();   // this sphere says which way is down
     }
   }
   /** Which way is up at p: against gravity, or +w where there is none to speak of. */
@@ -797,7 +801,7 @@ const World = (function () {
     get level() { return level; }, get theme() { return theme; }, get bodies() { return bodies; },
     get dyn() { return dyn; }, get dynC() { return dynC; }, get dynM() { return dynM; },
     get movers() { return bodies.filter((b) => b.move); },
-    get portals() { return portals; }, get wells() { return wells; }, get consoles() { return consoles; }, inCorona, nearAxis,
+    get portals() { return portals; }, get wells() { return wells; }, get consoles() { return consoles; }, get gdown() { return gdown; }, inCorona, nearAxis,
     get gravMode() { return gravMode; },
     get goal() { return goal; }, get goalUp() { return goalUp; }, get start() { return start; },
     get bounds() { return bounds; }, get killW() { return killW; },

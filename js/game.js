@@ -639,6 +639,12 @@
     // --- lost: fallen below everything, or drifted off into space
     const B = World.bounds;
     if (World.gravMode === 'down' ? p.pos[3] < World.killW : (V4.dist(p.pos, B.centre) > B.radius + 14 || World.inCore(centreOf(p)))) respawn();
+    // spheres that set which way is down all show it, and changing it takes the sphere out of your hands
+    if (World.gravMode === 'dir') {
+      if (S.engaged && S.engaged.console.gravity && V4.dot(S.gdown || World.gdown, World.gdown) < 0.5) { S.engaged = null; Sfx.engage(); }
+      S.gdown = World.gdown.slice();
+      for (const c of World.consoles) if (c.console.gravity && c !== S.engaged) c.marker = World.gdown.slice();
+    }
     // a corona can be crossed on a rail, or in a short drop from one rail to the next; not in free fall
     if (World.inCorona(centreOf(p)) && !p.grounded) { S.heat += dt / 1.1; if (S.heat >= 1) { S.why = 'heat'; respawn(); } }
     else S.heat = Math.max(0, S.heat - dt * 2.5);
@@ -1202,7 +1208,7 @@
     setText(el.target, 'target', lock ? lock.T.name + ' · locked' : aimHit);
     const con = S.mode === 'play' ? nearConsole() : null;
     const steers = (c) => World.bodies.find((b) => b.mech && b.mech.panel === c);
-    const what = (c) => { const all = World.bodies.filter((b) => b.mech && b.mech.panels.includes(c)), b = all[0]; return all.length > 1 ? ' of ' + all.map((q) => q.name).join(' and ') : b ? ' of the ' + b.name : (World.portals.some((e) => e.panel === c) ? ' of the far portal' : ''); };
+    const what = (c) => { const all = World.bodies.filter((b) => b.mech && b.mech.panels.includes(c)), b = all[0]; return all.length > 1 ? ' of ' + all.map((q) => q.name).join(' and ') : b ? ' of the ' + b.name : (World.portals.some((e) => e.panel === c) ? ' of the far portal' : c.console.gravity ? ': which way is down' : ''); };
     const blk = S.mode === 'play' && !con && !S.carrying ? World.blockNear(centreOf(player)) : null;
     setText(el.prompt, 'prompt', S.engaged ? 'E  let go   ·   K L   J Ø   I M   W S   push the marker'
       : con ? 'E  take the controls' + what(con)
