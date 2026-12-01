@@ -1190,7 +1190,7 @@
     setText(el.target, 'target', lock ? lock.T.name + ' · locked' : aimHit);
     const con = S.mode === 'play' ? nearConsole() : null;
     const steers = (c) => World.bodies.find((b) => b.mech && b.mech.panel === c);
-    const what = (c) => { const b = steers(c); return b ? ' of the ' + b.name : ''; };
+    const what = (c) => { const b = steers(c); return b ? ' of the ' + b.name : (World.portals.some((e) => e.panel === c) ? ' of the far portal' : ''); };
     const blk = S.mode === 'play' && !con && !S.carrying ? World.blockNear(centreOf(player)) : null;
     setText(el.prompt, 'prompt', S.engaged ? 'E  let go   ·   K L   J Ø   I M   W S   push the marker'
       : con ? 'E  take the controls' + what(con)

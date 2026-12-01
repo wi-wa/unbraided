@@ -130,6 +130,12 @@ const Renderer = (function () {
     }
     if (f.marks.length) gl.uniform4fv(loc(P, 'uMark'), f.marks);
     if (f.sw.length) gl.uniform1fv(loc(P, 'uSw'), f.sw);
+    if (World.portals.some((e) => e.panel)) {
+      const pn = new Float32Array(World.portals.length * 4), pm = new Float32Array(World.portals.length * 16);
+      World.portals.forEach((e, i) => { pn.set(e.n, i * 4); pm.set(e.map, i * 16); });
+      gl.uniform4fv(loc(P, 'uPtN'), pn);
+      gl.uniformMatrix4fv(loc(P, 'uPtM'), false, pm);
+    }
     gl.uniform4fv(loc(P, 'uCapA'), f.capA);
     gl.uniform4fv(loc(P, 'uCapB'), f.capB);
     gl.uniform1fv(loc(P, 'uCapR'), f.capR);

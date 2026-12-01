@@ -397,22 +397,12 @@ const World = (function () {
        n -> -n' (in becomes out), one tangent flips to keep handedness, the rest carry over. */
     portals = [];
     for (const pr of (def.portals || [])) {
-      const ends = [pr.a, pr.b].map((e) => {
-        const n = V4.norm(e.n.concat(0).slice(0, 4));
-        let up = (e.up || UPW).concat(0).slice(0, 4);
-        up = V4.madd(up, n, -V4.dot(up, n));
-        if (V4.len(up) < 1e-6) { up = [1, 0, 0, 0]; up = V4.madd(up, n, -V4.dot(up, n)); }
-        const b = completeBasis([n, V4.norm(up)]);          // n, t3(up), t2, t1
-        let cols = [b[0], b[3], b[2], b[1]];                   // n, t1, t2, t3
-        if (det4(M4.fromCols(...cols)) < 0) cols[1] = V4.scale(cols[1], -1);
-        return { c: e.at.concat(0).slice(0, 4), n, B: M4.fromCols(...cols), r: pr.r || 1.0 };
-      });
-      const S = [-1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
-      ends[0].map = M4.mul(M4.mul(ends[1].B, S), M4.transpose(ends[0].B));
-      ends[1].map = M4.mul(M4.mul(ends[0].B, S), M4.transpose(ends[1].B));
+      const ends = [pr.a, pr.b].map((e) => ({ c: e.at.concat(0).slice(0, 4), n0: e.n.concat(0).slice(0, 4), up: (e.up || UPW).concat(0).slice(0, 4), r: pr.r || 1.0,
+        panel: e.aim ? consoles.find((cb) => cb.console.id === e.aim) || null : null }));
       ends[0].other = portals.length + 1; ends[1].other = portals.length;
       ends[0].tint = 0; ends[1].tint = 1;
       portals.push(ends[0], ends[1]);
+      aimPortals(ends[0], ends[1]);
     }
 
     resetMotion(0);
@@ -604,7 +594,10 @@ const World = (function () {
     place(tl, tl, 0, false);
   }
   /** Advance to global time t / level time tl; dt is the step that got us here. */
-  function update(t, tl, dt) { place(tl === undefined ? t : tl, t, dt || 0, !!dt); }
+  function update(t, tl, dt) {
+    place(tl === undefined ? t : tl, t, dt || 0, !!dt);
+    for (let i = 0; i < portals.length; i += 2) if (portals[i].panel || portals[i + 1].panel) aimPortals(portals[i], portals[i + 1]);
+  }
 
   /** Velocity of the point p of a body, from how the body moved during the last step. */
   function velAt(b, p, dt) {
@@ -689,6 +682,25 @@ const World = (function () {
   // ------------------------------------------------------------------
   // Portals
   // ------------------------------------------------------------------
+  /* Portals come in pairs. Each end is a 3-ball of radius r lying in the hyperplane through
+     its centre with unit normal n (n points out of the face you walk into). Going through
+     maps positions and velocities by a fixed rotation of 4-space: n -> -n' (in becomes
+     out), one tangent flips to keep handedness, the rest carry over.
+     An end with `aim` faces wherever that control sphere's marker points. */
+  function aimPortals(ea, eb) {
+    for (const e of [ea, eb]) {
+      const n = V4.norm(e.panel ? e.panel.marker.slice() : e.n0);
+      let up = V4.madd(e.up, n, -V4.dot(e.up, n));
+      if (V4.len(up) < 1e-6) { up = [1, 0, 0, 0]; up = V4.madd(up, n, -V4.dot(up, n)); }
+      const b = completeBasis([n, V4.norm(up)]);          // n, t3(up), t2, t1
+      const cols = [b[0], b[3], b[2], b[1]];                // n, t1, t2, t3
+      if (det4(M4.fromCols(...cols)) < 0) cols[1] = V4.scale(cols[1], -1);
+      e.n = n; e.B = M4.fromCols(...cols);
+    }
+    const S = [-1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+    ea.map = M4.mul(M4.mul(eb.B, S), M4.transpose(ea.B));
+    eb.map = M4.mul(M4.mul(ea.B, S), M4.transpose(eb.B));
+  }
   /** If the move from a to b passes through the front of a portal, the end it entered. */
   function portalCrossed(a, b) {
     for (const e of portals) {

@@ -58,10 +58,13 @@ void main(){
     const portalDecl = NPT ? `
 #define NPT ${NPT}
 const vec4 PT_C[NPT] = vec4[NPT](${PT.map((e) => v4(e.c)).join(',')});
-const vec4 PT_N[NPT] = vec4[NPT](${PT.map((e) => v4(e.n)).join(',')});
+${PT.some((e) => e.panel) ? `uniform vec4 uPtN[NPT];
+uniform mat4 uPtM[NPT];
+#define PT_N uPtN
+#define PT_M uPtM` : `const vec4 PT_N[NPT] = vec4[NPT](${PT.map((e) => v4(e.n)).join(',')});`}
 const float PT_R[NPT] = float[NPT](${PT.map((e) => f(e.r)).join(',')});
 const int PT_O[NPT] = int[NPT](${PT.map((e) => e.other).join(',')});
-const mat4 PT_M[NPT] = mat4[NPT](${PT.map((e) => m4(e.map)).join(',')});
+${PT.some((e) => e.panel) ? '' : `const mat4 PT_M[NPT] = mat4[NPT](${PT.map((e) => m4(e.map)).join(',')});`}
 // distance to the nearest portal face this ray could walk into (from in front, heading in)
 float sdPortals(vec4 p, vec4 rd, out int which){
   float d = 1e9; which = -1;
