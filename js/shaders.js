@@ -670,6 +670,12 @@ ${NSW ? `    if (B_SW[i] >= 0) s = uSw[B_SW[i]];` : ''}
     }
     return c;
   }
+  if (look == 15 && B_SHAPE[i] == 20) {              // a key: dark bar, bright thumb
+    c = q.y > 0.0 ? mix(base, vec3(1.0), 0.55) : base;
+    if (q.x < -0.6 * B_P[i].x) c = mix(c, vec3(0.17, 0.13, 0.21), 0.6);
+    glow = 0.25; gloss = 0.3;
+    return c;
+  }
   if (look == 15) {                                  // a block to carry: a crate, framed along every edge
     vec4 a = abs(q) / B_P[i].x;
     float m1 = max(max(a.x, a.y), max(a.z, a.w));

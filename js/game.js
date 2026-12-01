@@ -1195,7 +1195,7 @@
     setText(el.prompt, 'prompt', S.engaged ? 'E  let go   ·   K L   J Ø   I M   W S   push the marker'
       : con ? 'E  take the controls' + what(con)
       : S.carrying ? 'E  put the ' + S.carrying.name + ' down'
-      : blk ? 'E  pick up the ' + blk.name
+      : blk ? (World.plates.some((b) => b.plate.wrong) ? 'it does not fit this way round   ·   ' : '') + 'E  pick up the ' + blk.name
       : (S.mode === 'play' && adrift() ? 'weightless: W A S D and Space are jets, I / M pitch you' : ''));
     drawMachines();
     $('hud').classList.toggle('engaged', !!S.engaged);
@@ -1290,9 +1290,10 @@
 
   function update(dt) {
     S.time += dt; S.levelTime += dt;
-    const was = World.plates.map((b) => b.plate.on);
+    const was = World.plates.map((b) => b.plate.on), wrongWas = World.plates.some((b) => b.plate.wrong);
     World.stepKit(dt, player.pos, player.grounded);
     if (World.plates.some((b, i) => b.plate.on !== was[i])) Sfx.plate();
+    else if (!wrongWas && World.plates.some((b) => b.plate.wrong)) Sfx.nope();
     World.update(S.time, S.levelTime, dt);
     updatePlayer(dt);
     carryBlock();

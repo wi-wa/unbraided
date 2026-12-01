@@ -196,6 +196,11 @@ const World = (function () {
     // a tesseract with its edges rounded off (P[4] is the radius), so that sticky feet can walk from one cubic face round onto the next
     rtess: { id: 19, name: 'hypercube', sd: (q, P) => sdTess(q, [P[0] - P[4], P[1] - P[4], P[2] - P[4], P[3] - P[4]]) - P[4],
       gl: (P) => `sdTess(q,${v4([P[0] - P[4], P[1] - P[4], P[2] - P[4], P[3] - P[4]])})-${f(P[4])}`, br: (P) => hyp(P[0], P[1], P[2], P[3]) },
+    // a key with a hand: a bar along its own x with a thumb at the front on its +y side. P[0] is its half height.
+    key: { id: 20, name: 'key',
+      sd: (q, P) => { const h = P[0]; return min(sdTess([q[0], q[1] + 0.45 * h, q[2], q[3]], [1.3 * h, 0.45 * h, 0.8 * h, h]), sdTess([q[0] - 0.85 * h, q[1] - 0.45 * h, q[2], q[3]], [0.45 * h, 0.45 * h, 0.8 * h, h])); },
+      gl: (P) => { const h = P[0]; return `min(sdTess(q-${v4([0, -0.45 * h, 0, 0])},${v4([1.3 * h, 0.45 * h, 0.8 * h, h])}),sdTess(q-${v4([0.85 * h, 0.45 * h, 0, 0])},${v4([0.45 * h, 0.45 * h, 0.8 * h, h])}))`; },
+      br: (P) => hyp(1.3 * P[0], 0.9 * P[0], 0.8 * P[0], P[0]) },
     ring: {
       id: 17, name: 'ring', sd: (q, P) => sdRing(q, P[0], P[1], P[2], P[3]),
       gl: (P) => `sdRing(q,${P.slice(0, 4).map(f).join(',')})`, br: (P) => hyp(P[0] + P[1], P[2], P[3]),
@@ -306,7 +311,7 @@ const World = (function () {
       gravity: spec.gravity || null, console: spec.console || null, mech: spec.mech || null,
       scenery: !!spec.scenery,
       // the kit: a plate you weigh down, a gate that plates open, a block you can carry
-      plate: spec.plate ? { id: spec.plate.id, r: spec.plate.r, hold: spec.plate.hold || 0, latch: !!spec.plate.latch, on: false, level: 0, timer: 0 } : null,
+      plate: spec.plate ? { id: spec.plate.id, r: spec.plate.r, hold: spec.plate.hold || 0, latch: !!spec.plate.latch, fit: spec.plate.fit || null, wrong: false, on: false, level: 0, timer: 0 } : null,
       gate: spec.gate ? { when: [].concat(spec.gate.when), not: !!spec.gate.not, by: spec.gate.by.concat(0).slice(0, 4), time: spec.gate.time || 0.6, k: 0 } : null,
       carry: spec.carry ? { held: false, on: null, local: null, Rl: null, up: UPW.slice() } : null,
       sw: -1,
@@ -345,11 +350,11 @@ const World = (function () {
       // a plate is a low disc (a 3-ball of floor, a few centimetres high) lying on the ground at `at`
       const up = V4.norm((d.up || UPW).concat(0).slice(0, 4)), r = d.r || 0.6, fr = completeBasis([up]);
       specs.push({ shape: 'sphn', at: V4.madd(d.at.concat(0).slice(0, 4), up, 0.03), P: [r, 0.03], frame: d.up ? [fr[1], fr[2], fr[3], fr[0]] : undefined,
-        col: d.col, name: 'plate', look: 'plate', sticky: d.sticky, plate: { id: d.id, r, hold: d.hold, latch: d.latch } });
+        col: d.col, name: d.fit ? 'lock' : 'plate', look: 'plate', sticky: d.sticky, plate: { id: d.id, r, hold: d.hold, latch: d.latch, fit: d.fit ? { F: V4.norm(d.fit.F.concat(0).slice(0, 4)), R: V4.norm(d.fit.R.concat(0).slice(0, 4)) } : null } });
     }
     for (const d of (def.blocks || [])) {
       const h = d.size || 0.35;
-      specs.push({ shape: 'tess', at: d.at.concat(0).slice(0, 4), P: [h, h, h, h], col: d.col, name: d.name || 'block', carry: true });
+      specs.push({ shape: d.key ? 'key' : 'tess', at: d.at.concat(0).slice(0, 4), P: [h, h, h, h], frame: d.frame, col: d.col, name: d.name || (d.key ? 'key' : 'block'), carry: true });
     }
 
     bodies = specs.map((s) => makeBody(s, zone));
@@ -529,7 +534,7 @@ const World = (function () {
   // ------------------------------------------------------------------
   /** Everything back as the level starts: plates up, gates shut, blocks where they began. */
   function resetKit() {
-    for (const b of plates) Object.assign(b.plate, { on: false, level: 0, timer: 0 });
+    for (const b of plates) Object.assign(b.plate, { on: false, wrong: false, level: 0, timer: 0 });
     for (const b of blocks) { b.c = b.c0.slice(); b.R = b.R0.slice(); b.M = M4.transpose(b.R0); b.solid = true; b.carry.held = false; }
     for (const b of blocks) rest(b);
   }
@@ -547,10 +552,14 @@ const World = (function () {
   function stepKit(dt, feet, grounded) {
     for (const b of plates) {
       const P = b.plate, up = [b.R[12], b.R[13], b.R[14], b.R[15]], top = V4.madd(b.c, up, 0.03);
-      let down = grounded && V4.dist(feet, top) < P.r + 0.12;
-      for (const k of blocks) if (!k.carry.held && V4.dist(V4.madd(k.c, k.carry.up, -k.P[0]), top) < P.r + 0.2) down = true;
+      // a lock (a plate with `fit`) takes only a key lying the way round it asks for: nose along F, thumb along R
+      let down = !P.fit && grounded && V4.dist(feet, top) < P.r + 0.12, wrong = false;
+      for (const k of blocks) if (!k.carry.held && V4.dist(V4.madd(k.c, k.carry.up, -k.P[0]), top) < P.r + 0.2) {
+        if (!P.fit || (k.shape === 'key' && V4.dot(k.R.slice(0, 4), P.fit.F) > 0.9 && V4.dot(k.R.slice(4, 8), P.fit.R) > 0.9)) down = true; else wrong = true;
+      }
       if (down) { P.on = true; P.timer = P.hold; }
       else if (!P.latch) { if (P.timer > 0) P.timer -= dt; else P.on = false; }
+      P.wrong = wrong && !P.on;
       P.level += ((P.on ? 1 : 0) - P.level) * min(1, dt * 12);
     }
   }
