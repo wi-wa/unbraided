@@ -271,6 +271,12 @@ const PARTS = [
       { c: [13.5, 0, 4.0], h: [1.2, 1.0, 0.8], top: 0.3, col: 'slate' },                          // stones round that gap, on the +z side
       { c: [16.8, 0, 4.0], h: [0.9, 1.0, 0.8], top: 0.6, col: 'stone' },
       { c: [19.7, 0, 4.0], h: [0.9, 1.0, 0.8], top: 0.6, col: 'slate' },
+      // the vault: the beacon's floor is walled on every side you can see from here, and on -z. Only +z is open.
+      { c: [18.0, 0, 0], h: [0.12, 1.6, 2.0], top: 3.2, bottom: -0.6, look: 'wall', col: 'brick' },
+      { c: [21.4, 0, 0], h: [0.12, 1.6, 2.0], top: 3.2, bottom: -0.6, look: 'wall', col: 'brick' },
+      { c: [19.7, 1.62, 0], h: [1.82, 0.12, 2.0], top: 3.2, bottom: -0.6, look: 'wall', col: 'brick' },
+      { c: [19.7, -1.62, 0], h: [1.82, 0.12, 2.0], top: 3.2, bottom: -0.6, look: 'wall', col: 'brick' },
+      { c: [19.7, 0, -2.12], h: [1.82, 1.74, 0.12], top: 3.2, bottom: -0.6, look: 'wall', col: 'brick' },
     ],
     solids: [
       { t: 'c16', at: [6.0, 6.0, 0.5, 3.8], P: [1.0], spin: [[0, 1, 0.5], [2, 3, 0.33]], col: ['mustard', 'orange'], bob: 0.12 },
@@ -363,6 +369,9 @@ const PARTS = [
       { c: [8.6, 0, 4.6], h: [2.0, 1.5, 1.5], top: 0, col: 'cream' },                                 // ahead, but beside your slice
       { c: [12.9, 0, 2.3], h: [1.2, 1.2, 1.4], top: 0, col: 'mustard', move: { by: [0, 0, 2.3], period: 10, phase: HALF_PI } },
       { c: [17.2, 0, 0], h: [2.0, 1.5, 1.5], top: 0, col: 'cream' },                                  // back at z = 0
+      // a second lift takes turns with the first in front of you, and goes the other way along z, to a ledge and nothing else
+      { c: [4.3, 0, -2.3], h: [1.2, 1.2, 1.4], top: 0, col: 'mustard', move: { by: [0, 0, 2.3], period: 10, phase: -HALF_PI } },
+      { c: [8.6, 0, -4.6], h: [1.2, 1.2, 1.2], top: 0, col: 'slate' },
     ],
     solids: [
       { t: 'tiger', at: [8.6, 5.2, 2.3, 3.6], P: [0.85, 0.85, 0.28], rot: [[1, 2, 0.6]], spin: [[0, 2, 0.3], [1, 3, 0.2]], col: ['orange', 'ink'], bob: 0.12 },
@@ -1000,14 +1009,14 @@ const LEVELS = (function () {
       hint: 'Far too wide to jump, in this slice. A gap has a size along the hidden direction too, and there is floor beside each of these. Not always on the same side.',
       lesson: 'Each gap was only a few metres long along z. Three quarter-turns make a detour: sideways through z, across, and back.' }),
     join(P['the-wall'], P['two-walls'], { zone: 0, gap: 3, id: 'the-wall', name: 'Three Walls',
-      hint: 'A wall with no way over and no way round, in three dimensions. Then two more, which do not end on the same side.',
-      lesson: 'A wall that looks endless in your slice can stop a few metres away along z. Each of these stopped somewhere different, so each had to be passed on its own side.' }),
+      hint: 'A wall with no way over and no way round, in three dimensions. Then two more, which do not end on the same side. The beacon is in a vault with no door.',
+      lesson: 'A wall that looks endless in your slice can stop a few metres away along z. The vault was shut on every side a 3D world has, and wide open on one it has not.' }),
     at('the-bend', 0),
     join(P['the-ferry'], P['hidden-ferry'], { zone: 0,
       hint: 'The striped platforms are ferries. The first two run along x, where you can watch the whole trip. After that there seems to be no ferry at all.',
       lesson: 'A ferry carries you, and a jump from it keeps its speed. The third one ran along z: once you faced that way it was a ferry like the others.' }),
     join(P['now-you-see-it'], P['both-ways'], { zone: 0,
-      hint: 'The platform ahead slides along the hidden direction, so it is on your screen only while it passes through your slice. You can ride it without ever turning. Later ones go the other way, or have to be faced.',
+      hint: 'The platform ahead slides along the hidden direction, so it is on your screen only while it passes through your slice. Two of them take turns there, and they do not go to the same place. Later ones have to be faced.',
       lesson: 'You travelled along z without turning: the lifts carried you, and your slice came with you. That is why whole platforms vanished and appeared.' }),
     at('past-the-wall', 0),
     // ---- the sky: tools
