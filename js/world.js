@@ -201,6 +201,19 @@ const World = (function () {
       sd: (q, P) => { const h = P[0]; return min(sdTess([q[0], q[1] + 0.45 * h, q[2], q[3]], [1.3 * h, 0.45 * h, 0.8 * h, h]), sdTess([q[0] - 0.85 * h, q[1] - 0.45 * h, q[2], q[3]], [0.45 * h, 0.45 * h, 0.8 * h, h])); },
       gl: (P) => { const h = P[0]; return `min(sdTess(q-${v4([0, -0.45 * h, 0, 0])},${v4([1.3 * h, 0.45 * h, 0.8 * h, h])}),sdTess(q-${v4([0.85 * h, 0.45 * h, 0, 0])},${v4([0.45 * h, 0.45 * h, 0.8 * h, h])}))`; },
       br: (P) => hyp(1.3 * P[0], 0.9 * P[0], 0.8 * P[0], P[0]) },
+    /* The Riemann surface of the square root, z2^2 = z1 with z1 = x + iy and z2 = z + iw, as ground:
+       over the ring r1 < |z1| < r2 a floor lies at each of the two roots, 2a wide along z and 2t
+       thick. Going once round the middle carries you from one floor onto the other. P = [r1, r2, a, t]. */
+    branch: { id: 21, name: 'branch',
+      // P[4], P[5]: where x < P[5] every edge of the floor has a parapet P[4] high, so the back of one lap cannot be stepped off onto the other
+      sd: (q, P) => { const r = Math.hypot(q[0], q[1]), h = Math.atan2(q[1], q[0]) * 0.5, s = Math.sqrt(r), cz = s * Math.cos(h), cw = s * Math.sin(h), L = P[4] || 0;
+        const b2 = (x, y) => Math.hypot(max(x, 0), max(y, 0)) + min(max(x, y), 0);
+        const one = (sg) => { const dz = abs(q[2] - sg * cz), dw = q[3] - sg * cw; let d = b2(dz - P[2], abs(dw) - P[3]);
+          if (L) { const up = abs(dw - (P[3] + L / 2)) - L / 2;
+            d = min(d, max(min(b2(abs(dz - (P[2] - 0.075)) - 0.075, up), max(b2(min(abs(r - (P[0] + 0.075)), abs(r - (P[1] - 0.075))) - 0.075, up), dz - P[2])), q[0] - P[5])); }
+          return d; };
+        return max(min(one(1), one(-1)), P[0] - r, r - P[1]) * 0.85; },
+      gl: (P) => `sdBranch(q,${v4(P)},${f(P[4] || 0)},${f(P[5] || 0)})`, br: (P) => hyp(P[1], P[1], Math.sqrt(P[1]) + P[2], Math.sqrt(P[1]) + P[3] + (P[4] || 0)) },
     ring: {
       id: 17, name: 'ring', sd: (q, P) => sdRing(q, P[0], P[1], P[2], P[3]),
       gl: (P) => `sdRing(q,${P.slice(0, 4).map(f).join(',')})`, br: (P) => hyp(P[0] + P[1], P[2], P[3]),

@@ -220,6 +220,24 @@ float sdTess(vec4 p, vec4 b){
   return length(max(q, 0.0)) + min(max(max(q.x, q.y), max(q.z, q.w)), 0.0);
 }
 float sd16(vec4 p, float s){ p = abs(p); return (p.x + p.y + p.z + p.w - s) * 0.5; }
+// the two-storey floor z2^2 = z1 (see world.js)
+float sdBranch1(vec2 zw, float r, float x, vec4 P, float L, float xl){
+  float dz = abs(zw.x), dw = zw.y;
+  float d = box2(vec2(dz - P.z, abs(dw) - P.w));
+  if (L > 0.0) {
+    float up = abs(dw - (P.w + L * 0.5)) - L * 0.5;
+    float side = box2(vec2(abs(dz - (P.z - 0.075)) - 0.075, up));
+    float rim = max(box2(vec2(min(abs(r - (P.x + 0.075)), abs(r - (P.y - 0.075))) - 0.075, up)), dz - P.z);
+    d = min(d, max(min(side, rim), x - xl));
+  }
+  return d;
+}
+float sdBranch(vec4 q, vec4 P, float L, float xl){
+  float r = length(q.xy), h = atan(q.y, q.x) * 0.5, s = sqrt(r);
+  vec2 c = s * vec2(cos(h), sin(h));
+  float d = min(sdBranch1(q.zw - c, r, q.x, P, L, xl), sdBranch1(q.zw + c, r, q.x, P, L, xl));
+  return max(d, max(P.x - r, r - P.y)) * 0.85;
+}
 float sd24(vec4 p, float s){
   p = abs(p);
   return max(max(max(p.x, p.y), max(p.z, p.w)), (p.x + p.y + p.z + p.w) * 0.5) - s;
