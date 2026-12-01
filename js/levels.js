@@ -62,6 +62,9 @@
    wells    bare gravity wells { at, g0, r0, soi, core }: inside `core` you are lost
    gravity  { type: 'down' } (default) or { type: 'wells' } (only planets and wells pull)
    zone     0 the meadow, 1 the sky, 2 space: the setting, and the level's column in the menu
+   plates   { id, at [x, y, z, w], r, up, col, latch (stays down), hold (seconds it stays down), sticky }
+   blocks   { at [x, y, z, w], size, col }: things to pick up (E), carry and set down
+   a piece or body with  gate: { when: plate id(s), by: [dx, dy, dz, dw] }  slides aside while they are down
    start    may add  up  (which way is up for you there), F (which way you face), pitch
             (how far down you look, negative = down) and  float: true  (start adrift)
    goalUp   which way the beacon stands, when it is not simply against gravity          */
@@ -729,7 +732,57 @@ const PARTS = [
       { t: 'c16', at: [-9, 5, 8, 6], P: [1.0], spin: [[0, 3, 0.4], [1, 2, 0.3]], col: ['violet', 'pink'] },
     ],
   },
+
+  // ------------------------------------------------------------------ 26
+  // The surface of a hypercube: eight cubic rooms, each touching six others. Everything is
+  // sticky, so walking over a ridge puts you in the next room with your up turned a quarter
+  // round. Most ridges are fenced. From the start room (w+) the way on is through the ridge
+  // you cannot see; the last ridge is gated, and its plate is in a room off to one side.
+  //   w+ -> z+ -> x- -> y- (plate) -> x- -> w-        dead ends: y+ (from w+), z- (from x-)
+  {
+    id: 'eight-rooms', zone: 1,
+    name: 'Eight Rooms',
+    hint: 'You are standing on a hypercube. Its surface is eight cubic rooms, one facing each way along each axis, and your up (the fourth number, top right, and the colour underfoot) says which room you are in. Each room touches six others; most of the ways through are fenced. The beacon is in the room opposite this one.',
+    lesson: 'Eight cubes, each joined to six neighbours and facing away from the one it never touches. You started on w+ and finished on w-: the only room you could not walk straight into.',
+    gravity: { type: 'wells' },
+    start: { at: [0, 0, 0, 5], up: [0, 0, 0, 1] },
+    goal: [0, 0, 0, -5],
+    goalUp: [0, 0, 0, -1],
+    bodies: [
+      { shape: 'rtess', at: [0, 0, 0, 0], P: [3, 3, 3, 3, 0.8], sticky: true, name: 'hypercube' },
+    ].concat(rooms(3, 0.8, ['w+ z+', 'z+ x-', 'x- y-', 'x- w-', 'w+ y+', 'x- z-'], [{ ridge: 'x- w-', when: 'a', col: 'pink' }])),
+    plates: [{ id: 'a', at: [0, -3, 0, 0], up: [0, -1, 0, 0], latch: true, sticky: true, col: 'pink' }],
+    solids: [
+      { t: 'c16', at: [9, 6, -5, 4], P: [1.0], spin: [[0, 3, 0.4], [1, 2, 0.3]], col: ['violet', 'pink'] },
+    ],
+  },
 ];
+
+/* The surface of a hypercube is eight cubic rooms. Rooms are named by the axis they face:
+   'x+', 'w-' and so on; each touches the six that are not its opposite, along a square
+   ridge. rooms() fences off every ridge except the ones listed as open ('x+ w-' ...), and
+   hangs a gate on the ones listed as gated. */
+function rooms(H, r, open, gated) {
+  const AX = 'xyzw', bodies = [], key = (a, b) => [a, b].sort().join(' ');
+  const openSet = new Set(open.map((o) => key(...o.split(' ')))), gates = {};
+  for (const g of gated) gates[key(...g.ridge.split(' '))] = g;
+  const names = [];
+  for (let i = 0; i < 4; i++) for (const s of [1, -1]) names.push([i, s]);
+  for (let a = 0; a < names.length; a++) for (let b = a + 1; b < names.length; b++) {
+    const [i, si] = names[a], [j, sj] = names[b];
+    if (i === j) continue;
+    const k = key(AX[i] + (si > 0 ? '+' : '-'), AX[j] + (sj > 0 ? '+' : '-'));
+    if (openSet.has(k)) continue;
+    // a square bar lying along the ridge: to either room it is an upright wall
+    const at = [0, 0, 0, 0], P = [H - 0.35, H - 0.35, H - 0.35, H - 0.35], out = [0, 0, 0, 0];
+    at[i] = si * (H + 0.6); at[j] = sj * (H + 0.6); P[i] = 1.0; P[j] = 1.0; out[i] = si; out[j] = sj;
+    const body = { shape: 'box', at, P, look: 'wall', col: 'slate', name: 'fence' };
+    const g = gates[k];
+    if (g) Object.assign(body, { look: undefined, col: g.col, name: 'gate', gate: { when: g.when, by: out.map((v) => -v * 2.0) } });
+    bodies.push(body);
+  }
+  return bodies;
+}
 
 /* The early game was first written as fifteen short levels, one idea each. Several of them
    are now played back to back as one: join(A, B) lays B out beyond A's goal platform (which
@@ -779,7 +832,7 @@ const LEVELS = (function () {
       lesson: 'You travelled along z without turning: the lifts carried you, and your slice came with you. That is why whole platforms vanished and appeared.' }),
     at('past-the-wall', 0),
     // ---- the sky: tools
-    at('fling', 1), at('carousel', 1), at('up-the-wall', 1), at('mobius', 1),
+    at('fling', 1), at('carousel', 1), at('up-the-wall', 1), at('mobius', 1), at('eight-rooms', 1),
     // ---- space
     at('small-world', 2), at('docking', 2), at('klein', 2), at('tesseract', 2), at('two-wheels', 2),
   ];

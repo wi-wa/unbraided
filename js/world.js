@@ -193,6 +193,9 @@ const World = (function () {
       id: 16, name: 'Klein bottle', sd: (q, P) => sdKlein(q, P[0], P[1], P[2], P[3]),
       gl: (P) => `sdKlein(q,${P.slice(0, 4).map(f).join(',')})`, br: (P) => P[0] + P[1] + P[2] + P[3],
     },
+    // a tesseract with its edges rounded off (P[4] is the radius), so that sticky feet can walk from one cubic face round onto the next
+    rtess: { id: 19, name: 'hypercube', sd: (q, P) => sdTess(q, [P[0] - P[4], P[1] - P[4], P[2] - P[4], P[3] - P[4]]) - P[4],
+      gl: (P) => `sdTess(q,${v4([P[0] - P[4], P[1] - P[4], P[2] - P[4], P[3] - P[4]])})-${f(P[4])}`, br: (P) => hyp(P[0], P[1], P[2], P[3]) },
     ring: {
       id: 17, name: 'ring', sd: (q, P) => sdRing(q, P[0], P[1], P[2], P[3]),
       gl: (P) => `sdRing(q,${P.slice(0, 4).map(f).join(',')})`, br: (P) => hyp(P[0] + P[1], P[2], P[3]),
@@ -342,7 +345,7 @@ const World = (function () {
       // a plate is a low disc (a 3-ball of floor, a few centimetres high) lying on the ground at `at`
       const up = V4.norm((d.up || UPW).concat(0).slice(0, 4)), r = d.r || 0.6, fr = completeBasis([up]);
       specs.push({ shape: 'sphn', at: V4.madd(d.at.concat(0).slice(0, 4), up, 0.03), P: [r, 0.03], frame: d.up ? [fr[1], fr[2], fr[3], fr[0]] : undefined,
-        col: d.col, name: 'plate', plate: { id: d.id, r, hold: d.hold, latch: d.latch } });
+        col: d.col, name: 'plate', look: 'plate', sticky: d.sticky, plate: { id: d.id, r, hold: d.hold, latch: d.latch } });
     }
     for (const d of (def.blocks || [])) {
       const h = d.size || 0.35;

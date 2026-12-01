@@ -633,6 +633,12 @@ ${NCON ? `    if (B_CON[i] >= 0) {
   if (look == 5) {                                   // sticky road: grippy studs, on every face
     vec4 cell = fract(q * 2.2) - 0.5;
     c = base;
+    if (B_SHAPE[i] == 19) {                          // a hypercube's eight cubic rooms, each its own colour: the axis it faces, lighter on the + side
+      vec4 a = abs(q) / B_P[i];
+      vec3 ax = a.x > max(a.y, max(a.z, a.w)) ? vec3(0.86, 0.36, 0.34) : (a.y > max(a.z, a.w) ? vec3(0.36, 0.66, 0.36) : (a.z > a.w ? vec3(0.34, 0.46, 0.86) : vec3(0.86, 0.62, 0.20)));
+      float sg = a.x > max(a.y, max(a.z, a.w)) ? q.x : (a.y > max(a.z, a.w) ? q.y : (a.z > a.w ? q.z : q.w));
+      c = base = mix(ax, sg > 0.0 ? vec3(1.0) : vec3(0.17, 0.13, 0.21), sg > 0.0 ? 0.30 : 0.38);
+    }
     if (dot(cell, cell) < 0.055) { c = mix(base, vec3(0.75, 1.0, 0.95), 0.75); glow = 0.25; }
     else if (hash4(floor(q * 2.2)) > 0.5) c = base * 0.86;
     return c;
