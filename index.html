@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>UNBRAIDED — a four-dimensional puzzle platformer</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="gl"></canvas>
+
+<div id="hud" class="hidden">
+  <div id="stats" class="panel">
+    <div class="lvl"><b id="lvl-num">LEVEL 1</b><span id="lvl-name"></span></div>
+    <div class="row"><span>TIME <b id="lvl-time">0.0</b></span><span>FALLS <b id="lvl-falls">0</b></span></div>
+    <div id="hearts" aria-label="health"></div>
+    <div id="hint"></div>
+  </div>
+
+  <div id="orient" class="panel">
+    <div class="cap">orientation · unit vector</div>
+    <div class="vec"><i>[</i><span id="ox" class="ax-x"></span><span id="oy" class="ax-y"></span><span id="oz" class="ax-z"></span><span id="ow" class="ax-w"></span><i>]</i></div>
+    <div class="axes"><i></i><span class="ax-x">x</span><span class="ax-y">y</span><span class="ax-z">z</span><span class="ax-w">w</span><i></i></div>
+    <div class="pos" id="pos"></div>
+  </div>
+
+  <div id="compass" class="panel">
+    <canvas id="globe" aria-label="globe showing your heading as a point"></canvas>
+  </div>
+
+  <div id="help" class="panel">
+    <div><kbd>W</kbd><kbd>S</kbd> walk <kbd>A</kbd><kbd>D</kbd> sidestep</div>
+    <div><kbd>K</kbd><kbd>L</kbd> turn left / right</div>
+    <div><kbd>J</kbd><kbd>Ø</kbd> turn through the 4th axis</div>
+    <div><kbd>I</kbd><kbd>M</kbd> look up / down</div>
+    <div><kbd>Space</kbd> jump</div>
+    <div class="free-only"><kbd>E</kbd> take / let go of controls</div>
+    <div class="combat-only"><kbd>F</kbd> throw bolt</div>
+    <div class="dim"><kbd>R</kbd> restart <kbd>V</kbd> view <kbd>P</kbd> pause <kbd>H</kbd> hide</div>
+  </div>
+
+  <div id="cross"></div>
+  <div id="target"></div>
+  <div id="prompt"></div>
+  <div id="banner"></div>
+</div>
+
+<div id="overlay">
+  <div class="card" id="card-title">
+    <h1>UNBRAIDED</h1>
+    <p class="sub">a four-dimensional puzzle platformer</p>
+    <p>The ground has <b>three</b> directions and up is <b>w</b>. Your screen shows one 3D slice of that world; <kbd>J</kbd> and <kbd>Ø</kbd> swing the slice through the direction you can&rsquo;t see. Climb from the meadow, through the sky, into space.</p>
+    <div class="keys">
+      <div><kbd>W</kbd><kbd>S</kbd> walk</div>
+      <div><kbd>A</kbd><kbd>D</kbd> sidestep</div>
+      <div><kbd>Space</kbd> jump <span class="dim">(hold: higher)</span></div>
+      <div><kbd>K</kbd><kbd>L</kbd> turn left / right</div>
+      <div><kbd>J</kbd><kbd>Ø</kbd> turn through the 4th axis</div>
+      <div><kbd>I</kbd><kbd>M</kbd> look up / down</div>
+      <div><kbd>E</kbd> use a control sphere</div>
+      <div class="wide dim">adrift in space, <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> <kbd>Space</kbd> are jets and <kbd>I</kbd><kbd>M</kbd> pitch you</div>
+    </div>
+    <p class="tip"><span class="sw gd"></span> The beacon is gold when it is in your slice. <span class="sw cy"></span> Cyan or <span class="sw mg"></span> magenta means it is beside your slice: turn <kbd>J</kbd> for cyan, <kbd>Ø</kbd> for magenta. <span class="dim">Turns click onto the axes. Ø is the key to the right of L.</span></p>
+    <div id="levels" role="group" aria-label="levels"></div>
+    <p class="go">press <kbd>Enter</kbd> to play level <span id="start-n">1</span></p>
+  </div>
+
+  <div class="card small hidden" id="card-pause">
+    <h2>paused</h2>
+    <p class="go">press <kbd>P</kbd> to continue</p>
+    <p class="dim"><kbd>R</kbd> restart the level &nbsp;·&nbsp; <kbd>Q</kbd> menu</p>
+  </div>
+
+  <div class="card small hidden" id="card-won">
+    <h2>you made it!</h2>
+    <p><b id="won-name"></b></p>
+    <p><b id="won-time">0.0</b> seconds &nbsp;·&nbsp; <b id="won-falls">0</b> falls</p>
+    <p class="tip" id="won-lesson"></p>
+    <p class="go" id="won-next">press <kbd>Enter</kbd> for the next level</p>
+    <p class="go hidden" id="won-end">That&rsquo;s every level so far. <kbd>Enter</kbd> for the menu.</p>
+    <p class="dim"><kbd>R</kbd> play it again &nbsp;·&nbsp; <kbd>Q</kbd> menu</p>
+  </div>
+
+  <div class="card small hidden" id="card-dead">
+    <h2>flattened.</h2>
+    <p class="go">press <kbd>Enter</kbd> to try again</p>
+    <p class="dim"><kbd>Q</kbd> menu</p>
+  </div>
+</div>
+
+<pre id="err" class="hidden"></pre>
+
+<script src="js/math4.js"></script>
+<script src="js/world.js"></script>
+<script src="js/levels.js"></script>
+<script src="js/shaders.js"></script>
+<script src="js/renderer.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
