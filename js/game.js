@@ -65,7 +65,7 @@
   const S = {
     mode: 'title', time: 0,
     level: 0, loaded: -1, levelTime: 0, falls: 0,
-    combat: false, score: 0, free: false, far: false,
+    combat: false, score: 0, free: false, far: false, carrying: null,
     engaged: null,                     // the control sphere you have hold of, if any
     firstPerson: false, ghost: true, hurtFx: 0, shake: 0, bannerT: 0,
   };
@@ -114,6 +114,10 @@
       fall() { tone(420, 70, 0.45, 'triangle', 0.07); },
       portal() { tone(300, 1200, 0.18, 'sine', 0.06); tone(1200, 500, 0.2, 'sine', 0.04, 0.08); },
       engage() { tone(500, 760, 0.08, 'square', 0.03); },
+      pick() { tone(330, 660, 0.09, 'triangle', 0.05); },
+      put() { tone(520, 260, 0.10, 'triangle', 0.05); },
+      nope() { tone(160, 120, 0.12, 'square', 0.03); },
+      plate() { tone(660, 990, 0.07, 'square', 0.03); },
       win() { tone(392, 392, 0.12, 'triangle', 0.06); tone(523, 523, 0.12, 'triangle', 0.06, 0.12); tone(784, 784, 0.25, 'triangle', 0.06, 0.24); },
       over() { tone(330, 80, 0.8, 'sawtooth', 0.08); },
     };
@@ -219,7 +223,7 @@
       hp: MAXHP, phase: 0, fireT: 0, fireCool: 0, invuln: 0,
     });
     tidy(player);
-    S.engaged = null;
+    S.engaged = null; S.carrying = null;
     cam.boom = S.far ? (World.level.boom || FAR_BOOM) : BOOM;
   }
 
@@ -247,6 +251,7 @@
     // back to the start point. Where gravity is plain "down" you keep facing the way you
     // chose; where up itself can change, you get the starting frame back.
     const keep = { F: player.F, R: player.R, A: player.A, U: player.U, pitch: player.pitch };
+    if (S.carrying) World.dropHome(S.carrying);           // what you were carrying goes back where it came from
     placeAtStart();
     if (!S.free) Object.assign(player, keep);
     showBanner('whoops', 'back to the start');
@@ -426,7 +431,23 @@
   function toggleEngage() {
     if (S.engaged) { S.engaged = null; Sfx.engage(); return; }
     const c = nearConsole();
-    if (c && (player.grounded || player.attached)) { S.engaged = c; Sfx.engage(); }
+    if (c && (player.grounded || player.attached)) { S.engaged = c; Sfx.engage(); return; }
+    // nothing to steer: E picks a block up, or sets down the one you are carrying
+    if (S.carrying) {
+      if (World.putDown(S.carrying, holdPoint(0.95, 0.55), player.U)) { S.carrying = null; Sfx.put(); } else Sfx.nope();
+    } else {
+      const b = World.blockNear(centreOf(player));
+      if (b) { World.pickUp(b); S.carrying = b; carryBlock(); Sfx.pick(); }
+    }
+  }
+
+  // ------------------------------------------------------------ carrying
+  /** A point in front of you: `f` metres ahead, `u` above your feet. */
+  function holdPoint(f, u) { return V4.madd(V4.madd(player.pos, player.F, f), player.U, u); }
+  /** What you carry rides in front of your chest and turns with you, in all four directions. */
+  function carryBlock() {
+    const b = S.carrying, p = player;
+    if (b) World.hold(b, holdPoint(0.62, 0.95), M4.fromCols(p.F, p.R, p.A, p.U));
   }
 
   // ------------------------------------------------------------ player physics
@@ -1170,8 +1191,12 @@
     const con = S.mode === 'play' ? nearConsole() : null;
     const steers = (c) => World.bodies.find((b) => b.mech && b.mech.panel === c);
     const what = (c) => { const b = steers(c); return b ? ' of the ' + b.name : ''; };
+    const blk = S.mode === 'play' && !con && !S.carrying ? World.blockNear(centreOf(player)) : null;
     setText(el.prompt, 'prompt', S.engaged ? 'E  let go   ·   K L   J Ø   I M   W S   push the marker'
-      : (con ? 'E  take the controls' + what(con) : (S.mode === 'play' && adrift() ? 'weightless: W A S D and Space are jets, I / M pitch you' : '')));
+      : con ? 'E  take the controls' + what(con)
+      : S.carrying ? 'E  put the ' + S.carrying.name + ' down'
+      : blk ? 'E  pick up the ' + blk.name
+      : (S.mode === 'play' && adrift() ? 'weightless: W A S D and Space are jets, I / M pitch you' : ''));
     drawMachines();
     $('hud').classList.toggle('engaged', !!S.engaged);
     drawGlobe();
@@ -1185,7 +1210,7 @@
     monC: new Float32Array(NMON * 4), monM: new Float32Array(NMON * 16), monP: new Float32Array(NMON * 4), monF: new Float32Array(NMON * 4),
     bolt: new Float32Array(NBOLT * 4), boltOn: new Float32Array(NBOLT),
     poof: new Float32Array(NPOOF * 4), poofP: new Float32Array(NPOOF * 2),
-    goal: new Float32Array(4), goalUp: new Float32Array(4), goalOn: true, marks: new Float32Array(0),
+    goal: new Float32Array(4), goalUp: new Float32Array(4), goalOn: true, marks: new Float32Array(0), sw: new Float32Array(0),
     hurt: 0, dim: 0,
   };
   const IDENT = M4.ident();
@@ -1204,6 +1229,9 @@
     const cons = World.consoles;
     if (fd.marks.length !== cons.length * 4) fd.marks = new Float32Array(cons.length * 4);
     cons.forEach((c, i) => fd.marks.set(c.marker, i * 4));
+    const pls = World.plates;
+    if (fd.sw.length !== pls.length) fd.sw = new Float32Array(pls.length);
+    pls.forEach((b, i) => { fd.sw[i] = b.plate.level; });
     for (let i = 0; i < NMON; i++) {
       const m = monsters[i];
       if (m) {
@@ -1262,8 +1290,12 @@
 
   function update(dt) {
     S.time += dt; S.levelTime += dt;
+    const was = World.plates.map((b) => b.plate.on);
+    World.stepKit(dt, player.pos, player.grounded);
+    if (World.plates.some((b, i) => b.plate.on !== was[i])) Sfx.plate();
     World.update(S.time, S.levelTime, dt);
     updatePlayer(dt);
+    carryBlock();
     updateCamera(dt);
     if (S.combat) {
       if ((held('KeyF') || mouseFire) && player.fireCool <= 0) fire();

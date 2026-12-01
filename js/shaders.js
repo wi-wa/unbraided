@@ -29,7 +29,7 @@ void main(){
   function scene() {
     const W = World, D = W.DUNE, T = W.theme, B = W.bounds;
     const bodies = W.bodies, NB = bodies.length, ND = W.dyn.length, PT = W.portals, NPT = PT.length;
-    const cons = W.consoles, NCON = cons.length;
+    const cons = W.consoles, NCON = cons.length, NSW = W.plates.length;
     const freeWells = W.wells.filter((w) => !w.body), NW = freeWells.length;
     if (NB < 1 || NB > MAX_BODIES) throw new Error(`a level needs between 1 and ${MAX_BODIES} bodies (has ${NB})`);
     const bit = (i) => `${2 ** i}u`;
@@ -132,6 +132,7 @@ uniform float uGoalOn;
 ${ND ? `uniform vec4 uDynC[${ND}];     // moving bodies: where each is now
 uniform mat4 uDynM[${ND}];     //                and its world -> local rotation` : ''}
 ${NCON ? `uniform vec4 uMark[${NCON}];    // where each control sphere's marker sits` : ''}
+${NSW ? `uniform float uSw[${NSW}];     // how far down each pressure plate is, 0..1` : ''}
 
 #define NCAP ${NCAP}
 uniform vec4 uCapA[NCAP];
@@ -174,6 +175,7 @@ const vec3 B_CB[NB] = vec3[NB](${bodies.map((b) => v3(b.colB)).join(',')});
 const vec4 B_P[NB] = vec4[NB](${bodies.map((b) => v4(b.P)).join(',')});
 const int B_FIXED[NB] = int[NB](${bodies.map((b) => (b.terrain ? 1 : 0)).join(',')});   // 1: pattern follows world axes
 const int B_CON[NB] = int[NB](${bodies.map((b) => cons.indexOf(b)).join(',')});          // control sphere index, or -1
+const int B_SW[NB] = int[NB](${bodies.map((b) => b.sw).join(',')});                      // the plate a plate or gate goes with, or -1
 ${NW ? `#define NW ${NW}
 const vec4 WELL_C[NW] = vec4[NW](${freeWells.map((w) => v4(w.at)).join(',')});
 const float WELL_R[NW] = float[NW](${freeWells.map((w) => f(Math.max(w.core, w.r0 * 0.5))).join(',')});` : ''}
@@ -641,6 +643,30 @@ ${NCON ? `    if (B_CON[i] >= 0) {
     float rr = abs(length(q.xy) - B_P[i].x);
     if (rr > B_P[i].y - 0.14) c = mod(floor(ang * 18.0 / 3.14159), 2.0) < 0.5 ? vec3(1.0, 0.80, 0.22) : vec3(0.20, 0.15, 0.24);
     gloss = 0.4;
+    return c;
+  }
+  if (look == 13 || look == 14) {                    // a pressure plate, and the gate it opens: same colour, lit while the plate is down
+    float s = 0.0;
+${NSW ? `    if (B_SW[i] >= 0) s = uSw[B_SW[i]];` : ''}
+    if (look == 13) {
+      float r = length(q.xyz) / B_P[i].x;
+      c = r > 0.80 ? vec3(0.17, 0.13, 0.21) : (r > 0.55 || r < 0.28 ? base : base * 0.62);
+      c = mix(c, mix(base, vec3(1.0), 0.55), s * 0.85);
+      glow = 0.3 + 0.7 * s;
+    } else {
+      float d = (q.x + q.y + q.z + q.w) * 1.7 - uTime * 0.35;
+      c = fract(d) < 0.5 ? base : mix(base, vec3(0.17, 0.13, 0.21), 0.72);
+      c = mix(c, vec3(1.0), s * 0.5);
+      glow = 0.45;
+    }
+    return c;
+  }
+  if (look == 15) {                                  // a block to carry: a crate, framed along every edge
+    vec4 a = abs(q) / B_P[i].x;
+    float m1 = max(max(a.x, a.y), max(a.z, a.w));
+    float m2 = max(max(min(a.x, a.y), min(a.z, a.w)), min(max(a.x, a.y), max(a.z, a.w)));
+    c = m2 > 0.74 ? vec3(0.17, 0.13, 0.21) : (m2 < 0.34 ? mix(base, vec3(1.0), 0.45) : base);
+    glow = 0.2; gloss = 0.3;
     return c;
   }
   if (look == 11) {                                  // rail: a ring ridden on its outer face. Sleepers across it, lit edges

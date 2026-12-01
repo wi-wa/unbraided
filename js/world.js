@@ -215,8 +215,10 @@ const World = (function () {
   /* How a body is painted (shared with the shader):
      0 dune sand   1 stone   2 brick wall   3 moving platform (hazard rim)   4 meadow
      5 sticky road 6 planet  7 control sphere  8 machine  9 scenery (pattern by shape)
-     10 space-station plating   11 rail (a ring you ride on its outer face)   12 star */
-  const LOOKS = { sand: 0, stone: 1, wall: 2, mover: 3, meadow: 4, sticky: 5, planet: 6, console: 7, machine: 8, scenery: 9, metal: 10, rail: 11, sun: 12 };
+     10 space-station plating   11 rail (a ring you ride on its outer face)   12 star
+     13 pressure plate   14 gate   15 block you can carry */
+  const LOOKS = { sand: 0, stone: 1, wall: 2, mover: 3, meadow: 4, sticky: 5, planet: 6, console: 7, machine: 8, scenery: 9, metal: 10, rail: 11, sun: 12,
+    plate: 13, gate: 14, block: 15 };
 
   // ------------------------------------------------------------------
   // Sky / setting. Levels climb: a meadow, then open sky, then space.
@@ -249,6 +251,7 @@ const World = (function () {
   // ------------------------------------------------------------------
   let level = null, theme = setting(0, 0), bodies = [], dyn = [], dynC = new Float32Array(0), dynM = new Float32Array(0);
   let portals = [], wells = [], consoles = [], gravMode = 'down', gravG = 12.5;
+  let plates = [], gates = [], blocks = [];
   let goal = [0, 0, 0, 0], goalUp = UPW, start = null, bounds = null, killW = -10;
 
   /** A basis for 4-space that starts with the given orthonormal vectors. */
@@ -278,11 +281,12 @@ const World = (function () {
     for (const [a, b, ang] of (spec.rot || [])) R0 = M4.mul(R0, M4.rot(a, b, ang));
     const identity = !(spec.rot && spec.rot.length) && !spec.frame;
     const P = (spec.P || []).concat([0, 0, 0, 0, 0, 0]).slice(0, Math.max(6, (spec.P || []).length));
-    const moving = !!(spec.move || spec.spin || spec.bob || spec.mech);
-    const lookName = spec.look || (spec.move ? 'mover' : spec.mech ? 'machine' : spec.console ? 'console' : spec.gravity ? 'planet'
+    const moving = !!(spec.move || spec.spin || spec.bob || spec.mech || spec.gate || spec.carry);
+    const lookName = spec.look || (spec.plate ? 'plate' : spec.gate ? 'gate' : spec.carry ? 'block'
+      : spec.move ? 'mover' : spec.mech ? 'machine' : spec.console ? 'console' : spec.gravity ? 'planet'
       : spec.sticky ? 'sticky' : spec.scenery ? 'scenery' : spec.shape === 'dune' ? 'sand' : ['meadow', 'stone', 'metal'][zone]);
     const c2 = Array.isArray(spec.col) && typeof spec.col[0] !== 'number' ? spec.col : [spec.col, spec.col];
-    const defCol = { meadow: 'grass', stone: 'stone', metal: 'steel', wall: 'brick', mover: 'mint', sticky: 'teal', planet: 'moss', console: 'cream', machine: 'steel', scenery: 'coral', sand: 'sand', rail: 'steel', sun: 'mustard' }[lookName];
+    const defCol = { meadow: 'grass', stone: 'stone', metal: 'steel', wall: 'brick', mover: 'mint', sticky: 'teal', planet: 'moss', console: 'cream', machine: 'steel', scenery: 'coral', sand: 'sand', rail: 'steel', sun: 'mustard', plate: 'pink', gate: 'pink', block: 'mustard' }[lookName];
     return {
       shape: spec.shape, S, P, name: spec.name || (S ? S.name : 'dunes'),
       c: spec.at.slice(0, 4), c0: spec.at.slice(0, 4), R0, R: R0.slice(), M: M4.transpose(R0),
@@ -298,6 +302,11 @@ const World = (function () {
       move: spec.move || null, spin: spec.spin || null, bob: spec.bob || 0, phase: 0,
       gravity: spec.gravity || null, console: spec.console || null, mech: spec.mech || null,
       scenery: !!spec.scenery,
+      // the kit: a plate you weigh down, a gate that plates open, a block you can carry
+      plate: spec.plate ? { id: spec.plate.id, r: spec.plate.r, hold: spec.plate.hold || 0, latch: !!spec.plate.latch, on: false, level: 0, timer: 0 } : null,
+      gate: spec.gate ? { when: [].concat(spec.gate.when), not: !!spec.gate.not, by: spec.gate.by.concat(0).slice(0, 4), time: spec.gate.time || 0.6, k: 0 } : null,
+      carry: spec.carry ? { held: false, on: null, local: null, Rl: null, up: UPW.slice() } : null,
+      sw: -1,
       dune: spec.shape === 'dune' ? spec.dune : null,
     };
   }
@@ -324,11 +333,21 @@ const World = (function () {
       } else {
         specs.push({ shape: 'box', at: [d.c[0], d.c[1], d.c[2], (top + bottom) / 2], P: [d.h[0], d.h[1], d.h[2], (top - bottom) / 2],
           look: d.look, col: d.col, move: d.move ? { by: d.move.by.concat(0).slice(0, 4), period: d.move.period, phase: d.move.phase || 0 } : null,
-          sticky: d.sticky });
+          sticky: d.sticky, gate: d.gate, name: d.name });
       }
     }
     for (const d of (def.solids || [])) specs.push(Object.assign({ shape: d.t, scenery: true }, d));
     for (const d of (def.bodies || [])) specs.push(d);
+    for (const d of (def.plates || [])) {
+      // a plate is a low disc (a 3-ball of floor, a few centimetres high) lying on the ground at `at`
+      const up = V4.norm((d.up || UPW).concat(0).slice(0, 4)), r = d.r || 0.6, fr = completeBasis([up]);
+      specs.push({ shape: 'sphn', at: V4.madd(d.at.concat(0).slice(0, 4), up, 0.03), P: [r, 0.03], frame: d.up ? [fr[1], fr[2], fr[3], fr[0]] : undefined,
+        col: d.col, name: 'plate', plate: { id: d.id, r, hold: d.hold, latch: d.latch } });
+    }
+    for (const d of (def.blocks || [])) {
+      const h = d.size || 0.35;
+      specs.push({ shape: 'tess', at: d.at.concat(0).slice(0, 4), P: [h, h, h, h], col: d.col, name: d.name || 'block', carry: true });
+    }
 
     bodies = specs.map((s) => makeBody(s, zone));
     bodies.forEach((b, i) => { b.index = i; b.phase = i * 1.7; });
@@ -345,6 +364,18 @@ const World = (function () {
     }
     if (nObj > 32) throw new Error(`level "${def.name}": at most 32 curved, tilted or moving bodies fit in the culling mask (has ${nObj})`);
 
+    plates = bodies.filter((b) => b.plate);
+    gates = bodies.filter((b) => b.gate);
+    blocks = bodies.filter((b) => b.carry);
+    plates.forEach((b, k) => { b.sw = k; });
+    for (const b of gates) {
+      b.gate.plates = b.gate.when.map((id) => {
+        const pl = plates.find((x) => x.plate.id === id);
+        if (!pl) throw new Error(`level "${def.name}": a gate waits for plate "${id}", which does not exist`);
+        return pl;
+      });
+      b.sw = b.gate.plates[0].sw;
+    }
     consoles = bodies.filter((b) => b.console);
     for (const b of consoles) b.marker = V4.norm((b.console.marker || [0, 0, 1, 0]).slice());
     for (const b of bodies) {
@@ -387,7 +418,7 @@ const World = (function () {
     const lo = [1e9, 1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9, -1e9];
     const grow = (c, r) => { for (let k = 0; k < 4; k++) { lo[k] = min(lo[k], c[k] - r[k]); hi[k] = max(hi[k], c[k] + r[k]); } };
     for (const b of bodies) {
-      const sweep = b.move ? b.move.by.map(abs) : [0, 0, 0, 0];
+      const sweep = b.move ? b.move.by.map(abs) : b.gate ? b.gate.by.map(abs) : [0, 0, 0, 0];
       const r = (b.terrain && b.shape === 'box') ? b.P.slice(0, 4) : (b.shape === 'dune' ? [b.P[0], b.P[1], b.P[2], 2] : [b.br, b.br, b.br, b.br]);
       grow(b.c0, r.map((v, k) => v + sweep[k] + (k === 3 ? b.bob : 0)));
     }
@@ -480,15 +511,93 @@ const World = (function () {
         b.R = M4.fromCols(me.frame[0], me.frame[1], me.frame[2], me.frame[3]);
         b.M = M4.transpose(b.R);
       }
+      if (b.gate) {
+        // a gate slides aside while every plate it waits for is down
+        const G = b.gate, want = (G.plates.every((pl) => pl.plate.on) !== G.not) ? 1 : 0;
+        G.k = count ? clamp(G.k + Math.sign(want - G.k) * dt / G.time, 0, 1) : want;
+        const e = G.k * G.k * (3 - 2 * G.k);
+        b.c = b.c0.map((v, i) => v + G.by[i] * e);
+      }
+      if (b.carry && !b.carry.held && b.carry.on && b.carry.on.dyn >= 0) {
+        // a block put down on something that moves goes with it (the carrier comes first in the list)
+        const on = b.carry.on;
+        b.c = V4.add(on.c, M4.apply(on.R, b.carry.local));
+        b.R = M4.mul(on.R, b.carry.Rl); b.M = M4.transpose(b.R);
+      }
       if (!count) { b.cPrev = b.c.slice(); b.RPrev = b.R; }
       b.vel = dt ? V4.scale(V4.sub(b.c, b.cPrev), 1 / dt) : [0, 0, 0, 0];     // how fast its centre is moving
       dynC.set(b.c, k * 4);
       dynM.set(b.M, k * 16);
     });
   }
+
+  // ------------------------------------------------------------------
+  // The kit: plates, gates, blocks
+  // ------------------------------------------------------------------
+  /** Everything back as the level starts: plates up, gates shut, blocks where they began. */
+  function resetKit() {
+    for (const b of plates) Object.assign(b.plate, { on: false, level: 0, timer: 0 });
+    for (const b of blocks) { b.c = b.c0.slice(); b.R = b.R0.slice(); b.M = M4.transpose(b.R0); b.solid = true; b.carry.held = false; }
+    for (const b of blocks) rest(b);
+  }
+  /** Note what a block is resting on, so that it rides along if that moves. */
+  function rest(b) {
+    const up = upAt(b.c), foot = V4.madd(b.c, up, -(b.P[0] + 0.06));
+    b.solid = false;
+    const d = sd(foot), on = d < 0.12 ? lastBody : null;
+    b.solid = true;
+    b.carry.up = up;
+    b.carry.on = on;
+    if (on) { b.carry.local = M4.apply(on.M, V4.sub(b.c, on.c)); b.carry.Rl = M4.mul(on.M, b.R); }
+  }
+  /** Plates go down under your feet or under a block, and come up again when the weight leaves. */
+  function stepKit(dt, feet, grounded) {
+    for (const b of plates) {
+      const P = b.plate, up = [b.R[12], b.R[13], b.R[14], b.R[15]], top = V4.madd(b.c, up, 0.03);
+      let down = grounded && V4.dist(feet, top) < P.r + 0.12;
+      for (const k of blocks) if (!k.carry.held && V4.dist(V4.madd(k.c, k.carry.up, -k.P[0]), top) < P.r + 0.2) down = true;
+      if (down) { P.on = true; P.timer = P.hold; }
+      else if (!P.latch) { if (P.timer > 0) P.timer -= dt; else P.on = false; }
+      P.level += ((P.on ? 1 : 0) - P.level) * min(1, dt * 12);
+    }
+  }
+  /** The block within reach of the point p, if any. */
+  function blockNear(p, reach = 1.25) {
+    let best = null, bd = reach;
+    for (const b of blocks) { const d = V4.dist(p, b.c); if (!b.carry.held && d < bd) { bd = d; best = b; } }
+    return best;
+  }
+  /** Carry a block: it stops being solid and goes wherever `hold` puts it. */
+  function pickUp(b) { b.carry.held = true; b.carry.on = null; b.solid = false; }
+  function hold(b, c, R) {
+    b.cPrev = b.c; b.RPrev = b.R;
+    b.c = c.slice(); b.R = R; b.M = M4.transpose(R);
+    dynC.set(b.c, b.dyn * 4); dynM.set(b.M, b.dyn * 16);
+  }
+  /** A carried block goes back to where the level put it. */
+  function dropHome(b) {
+    b.carry.held = false; b.solid = true;
+    hold(b, b.c0, b.R0.slice());
+    b.cPrev = b.c.slice(); b.RPrev = b.R;
+    rest(b);
+  }
+  /** Set a carried block down with its middle at c. False if there is no room or no floor there. */
+  function putDown(b, c, up) {
+    const h = b.P[0];
+    if (sd(c) < h * 0.9) return false;                       // something is in the way
+    let p = c.slice(), t = 0;
+    for (let i = 0; i < 60 && t < 1.6; i++) { const d = sd(V4.madd(p, up, -h)); if (d < 0.01) break; p = V4.madd(p, up, -min(d, 0.2)); t += min(d, 0.2); }
+    if (sd(V4.madd(p, up, -h)) > 0.02) return false;         // nothing under it
+    b.carry.held = false; b.solid = true;
+    hold(b, p, b.R);
+    b.cPrev = b.c.slice(); b.RPrev = b.R;
+    rest(b);
+    return true;
+  }
   /** Put everything where it is at level time tl, without counting it as motion. */
   function resetMotion(tl) {
     for (const b of dyn) if (b.mech) mechFrame(b);
+    resetKit();
     place(tl, tl, 0, false);
   }
   /** Advance to global time t / level time tl; dt is the step that got us here. */
@@ -602,6 +711,8 @@ const World = (function () {
   return {
     DUNE, DUNE_G, SHAPES, LOOKS, duneU, load, update, resetMotion, velAt,
     sd, sdBody, grad, normal, normalOf, bodyAt, gravity, upAt, inCore,
+    stepKit, blockNear, pickUp, hold, putDown, dropHome,
+    get plates() { return plates; }, get gates() { return gates; }, get blocks() { return blocks; },
     portalCrossed, inThroat, portalPoint, portalVec,
     get lastBody() { return lastBody; },
     get level() { return level; }, get theme() { return theme; }, get bodies() { return bodies; },

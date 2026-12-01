@@ -129,6 +129,7 @@ const Renderer = (function () {
       gl.uniformMatrix4fv(loc(P, 'uDynM'), false, World.dynM);
     }
     if (f.marks.length) gl.uniform4fv(loc(P, 'uMark'), f.marks);
+    if (f.sw.length) gl.uniform1fv(loc(P, 'uSw'), f.sw);
     gl.uniform4fv(loc(P, 'uCapA'), f.capA);
     gl.uniform4fv(loc(P, 'uCapB'), f.capB);
     gl.uniform1fv(loc(P, 'uCapR'), f.capR);
