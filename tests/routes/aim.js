@@ -22,6 +22,6 @@
   //    (turn to face the edge first, so that nothing is lost while the plate holds the lift up)
   res.push(B.face(X, 0.999)); E(); res.push(!!g.S.carrying, leap(() => p.pos[2] > 7 && p.pos[3] > -1, 900), !!g.S.carrying); note('on the beacon\'s island');
   // 10. the block on the gold plate; up the step and the pedestal
-  res.push(B.goto([17.4, 0.15, 8.6, -0.8], 0.15), B.face(Y, 0.999)); E(); res.push(!g.S.carrying, B.wait(() => gate('step') > 0.99, 300));
-  res.push(B.goto([17.6, 0, 10.7, -0.8], 0.2), B.face(X, 0.999), B.advance(() => won(), 600) || won()); note('beacon');
+  res.push(B.goto([17.4, -0.4, 8.6, -0.8], 0.15), B.face(Y, 0.999)); E(); res.push(!g.S.carrying, B.wait(() => gate('step') > 0.99, 300));
+  res.push(B.goto([17.6, 0, 10.7, -0.8], 0.2), B.wait(() => len(p.vel) < 0.03, 90), B.trim(X), B.advance(() => won(), 600) || won()); note('beacon');
   return res; }

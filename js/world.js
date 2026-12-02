@@ -545,7 +545,7 @@ const World = (function () {
     }
   }
   /** The block within reach of the point p, if any. */
-  function blockNear(p, reach = 1.25) {
+  function blockNear(p, reach = 1.875) {
     let best = null, bd = reach;
     for (const b of blocks) { const d = V4.dist(p, b.c); if (!b.carry.held && d < bd) { bd = d; best = b; } }
     return best;

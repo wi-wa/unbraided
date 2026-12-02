@@ -5,7 +5,7 @@
   "scripts": {
     "check": "node check.js",
     "play": "node play.js",
-    "test": "node check.js && node play.js && node menu.js && node enemy.js"
+    "test": "node check.js && node play.js && node menu.js && node enemy.js && node twist.js"
   },
   "dependencies": {
     "playwright-core": "1.65.1"

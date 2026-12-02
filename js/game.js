@@ -23,7 +23,7 @@
   function saveDone() { try { localStorage.setItem('unbraided.done', JSON.stringify([...done])); } catch (e) { /* ignore */ } }
 
   // ------------------------------------------------------------ input
-  const GAME_KEYS = new Set(['KeyW', 'KeyS', 'KeyA', 'KeyD', 'KeyK', 'KeyL', 'KeyJ', 'Semicolon', 'KeyI', 'KeyM', 'Space',
+  const GAME_KEYS = new Set(['KeyW', 'KeyS', 'KeyA', 'KeyD', 'KeyK', 'KeyL', 'KeyJ', 'Semicolon', 'KeyI', 'KeyM', 'KeyU', 'KeyO', 'Space',
     'KeyE', 'KeyH', 'KeyP', 'KeyQ', 'Enter', 'NumpadEnter', 'Escape', 'KeyR']);
   // Ø sits where ";" is on a US keyboard; accept either the character or the position.
   const codeOf = (e) => (e.key === 'ø' || e.key === 'Ø' ? 'Semicolon' : e.code);
@@ -31,8 +31,8 @@
   addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const c = codeOf(e);
-    // on a menu, Space must still be able to press the button it is focused on
-    if (S.mode !== 'play' && c === 'Space' && e.target instanceof Element && e.target.closest('input, button')) return;
+    // on a menu, Space and Enter must still be able to press the button it is focused on
+    if (S.mode !== 'play' && ['Space', 'Enter', 'NumpadEnter'].includes(c) && e.target instanceof Element && e.target.closest('input, button')) return;
     if (GAME_KEYS.has(c)) e.preventDefault();
     if (e.repeat) return;
     keys[c] = true;
@@ -64,7 +64,7 @@
       return;
     }
     if (S.mode === 'won') {
-      if (enter) { if (S.level + 1 < LEVELS.length) startLevel(S.level + 1); else toMenu(); }
+      if (enter) { if (hasNextLevel()) startLevel(S.level + 1); else toMenu(); }
       else if (c === 'KeyR') startLevel(S.level);
       else if (c === 'KeyQ') toMenu();
       return;
@@ -92,14 +92,14 @@
 
   // ------------------------------------------------------------ levels
   function nextLevelIndex() {
-    const i = LEVELS.findIndex((L) => !done.has(L.id));
+    const i = LEVELS.findIndex((L) => !L.tutorial && !done.has(L.id));
     return i < 0 ? 0 : i;
   }
 
   /** Build the world and its shader for level i (the shader is cached after the first time). */
   function loadWorld(i) {
     if (S.loaded === i) return;
-    World.load(LEVELS[i], i, LEVELS.length);
+    World.load(LEVELS[i], LEVELS[i].tutorial ? 0 : i, LEVELS.filter(l => !l.tutorial).length);
     Renderer.setScene(LEVELS[i].id);
     S.loaded = i;
   }
@@ -107,7 +107,7 @@
 
   function startLevel(i) {
     loadWorld(i);
-    Object.assign(S, { level: i, levelTime: 0, falls: 0, bannerT: 0, check: null });
+    Object.assign(S, { level: i, levelLabel: World.level.tutorial ? '0' + World.level.tutorial : i, twistAvailable: World.level.twist !== false && World.level.twistAt === undefined, levelTime: 0, falls: 0, bannerT: 0, check: null });
     for (const c of World.consoles) c.marker = V4.norm((c.console.marker || [0, 0, 1, 0]).slice());
     World.resetMotion(0);
     Player.place();
@@ -117,7 +117,7 @@
     if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
     setMode('play');
     Player.updateCamera();
-    Hud.banner(`LEVEL ${i}`, World.level.name);
+    Hud.banner(`LEVEL ${S.levelLabel}`, World.level.name);
   }
 
   function respawn(why) {
@@ -138,11 +138,17 @@
     Sfx.fall();
   }
 
+  function hasNextLevel() {
+    const next = LEVELS[S.level + 1];
+    return next && !!next.tutorial === !!World.level.tutorial;
+  }
+
   function win() {
     done.add(World.level.id);
     saveDone();
-    const last = S.level === LEVELS.length - 1;
-    $('won-name').textContent = `Level ${S.level} · ${World.level.name}`;
+    const last = !hasNextLevel();
+    $('won-end-message').textContent = World.level.tutorial ? 'Tutorial complete.' : 'That’s every level so far.';
+    $('won-name').textContent = `Level ${S.levelLabel} · ${World.level.name}`;
     $('won-time').textContent = S.levelTime.toFixed(1);
     $('won-falls').textContent = S.falls;
     $('won-lesson').textContent = World.level.lesson || '';
@@ -164,11 +170,12 @@
     const box = $('levels');
     box.textContent = '';
     // one column per zone, as long as the longest zone
-    const per = [0, 0, 0];
-    LEVELS.forEach((L) => { per[L.zone]++; });
+    const per = [1, 0, 0];
+    LEVELS.forEach((L) => { if (!L.tutorial) per[L.zone]++; });
     box.style.gridTemplateRows = `repeat(${Math.max(...per) + 1}, auto)`;
     let zone = -1;
     LEVELS.forEach((L, i) => {
+      if (L.tutorial) return;
       if (L.zone !== zone) {               // a heading over each column
         if (zone >= 0) for (let k = per[zone]; k < Math.max(...per); k++) box.append(document.createElement('i'));   // pad a short column
         zone = L.zone;
@@ -185,6 +192,20 @@
       if (L.shard) { const d = document.createElement('em'); d.textContent = shards.has(L.id) ? '◆' : '◇'; b.append(d); }
       b.addEventListener('click', () => { Sfx.unlock(); startLevel(i); });
       box.append(b);
+      if (i === 0) {
+        const row = document.createElement('div');
+        row.className = 'tutorial-row';
+        LEVELS.forEach((t, j) => {
+          if (!t.tutorial) return;
+          const button = document.createElement('button');
+          button.className = 'lvl z0' + (done.has(t.id) ? ' done' : '');
+          button.textContent = t.tutorial;
+          button.setAttribute('aria-label', 'Level 0' + t.tutorial + ' · ' + t.name);
+          button.addEventListener('click', () => { Sfx.unlock(); startLevel(j); });
+          row.append(button);
+        });
+        box.append(row);
+      }
     });
     $('start-n').textContent = nextLevelIndex();
     const withShard = LEVELS.filter((L) => L.shard);
@@ -252,6 +273,7 @@
   }
 
   function update(dt) {
+    if (player.pos[0] >= World.level.twistAt) S.twistAvailable = true;
     S.time += dt; S.levelTime += dt;
     const was = World.plates.map((b) => b.plate.on), wrongWas = World.plates.some((b) => b.plate.wrong);
     World.stepKit(dt, player.pos, player.grounded);

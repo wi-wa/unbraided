@@ -21,7 +21,7 @@
   res.push(walk(X, 12.0)); rest(10); res.push(on('t')); note('on the orange plate');
   // 8-9. Ø: the stub; hop to the north lane, Ø again, west to the foot of the terrace, set the block down
   res.push(walk(Z, 2.8), B.advance(() => p.grounded && p.pos[2] > 4.4, 300)); note('on the north lane ' + at());
-  res.push(walk(neg(X), 10.35)); rest(10); E(); rest(20); res.push(!g.S.carrying && blk.c[3] < 0.5 && blk.c[0] > 8.6); note('block at the foot ' + bat());
+  res.push(walk(neg(X), 10.90)); rest(10); E(); rest(20); res.push(!g.S.carrying && blk.c[3] < 0.5 && blk.c[0] > 8.6); note('block at the foot ' + bat());
   // ...and hop back to the orange plate, and wait there until the door has long shut
   res.push(walk(X, 12.0), walk(neg(Z), 4.5), B.advance(() => p.grounded && p.pos[2] < 3.0, 300), walk(neg(Z), 0.0)); rest(30);
   res.push(on('t')); B.wait(() => orangeDoor.k > 0.99, 120); note('back on the orange plate ' + at());

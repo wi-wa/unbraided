@@ -30,5 +30,6 @@ const ORDER = [
   'which-way-is-down',
   'two-wheels',
   'perihelion',
+  'tut-a', 'tut-b', 'tut-c', 'tut-d',
 ];
 const LEVELS = ORDER.map((id) => LEVEL_DEFS[id]).filter((L) => L && !L.stub);

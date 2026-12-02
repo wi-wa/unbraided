@@ -44,7 +44,7 @@ const Player = (function () {
       attached: null, stickN: st.U.slice(), stickLock: 0, hopFrom: null, hopN: st.U.slice(), hopT: 0,
       jumpHold: 0, coyote: 0, jumpBuf: 0, spaceWas: false, portalCool: 0,
       // per-plane turning state: the key last held, and how much settling onto an axis is left after you let go
-      turn1: {}, turn2: {}, turn3: {}, tilt: {}, push: [{}, {}, {}, {}], pushOf: null, mouseHold: [{}, {}, {}],
+      turn1: {}, turn2: {}, turn3: {}, twist: {}, tilt: {}, push: [{}, {}, {}, {}], pushOf: null, mouseHold: [{}, {}, {}],
       phase: 0,
     });
     tidy(player);
@@ -131,8 +131,9 @@ const Player = (function () {
     const m = Game.mouse, p = player;
     const amt = [m.x * MOUSE, -m.y * MOUSE, -m.wheel * WHEEL];
     m.x = m.y = m.wheel = 0;
-    return [held('KeyL') - held('KeyK'), held('Semicolon') - held('KeyJ'), held('KeyI') - held('KeyM')].map((k, i) => {
-      const h = p.mouseHold[i];
+    return [held('KeyL') - held('KeyK'), held('Semicolon') - held('KeyJ'), held('KeyI') - held('KeyM'),
+      S.twistAvailable ? held('KeyO') - held('KeyU') : 0].map((k, i) => {
+      const h = i === 3 ? p.twist : p.mouseHold[i];
       if (k) {
         const age = h.key === k ? h.age : 0, ramp = Math.min(dt, 0.30 - age);
         h.key = k; h.age = age + ramp; h.t = 0;
@@ -148,9 +149,16 @@ const Player = (function () {
 
   function updateTurning(dt) {
     const p = player;
-    const [c1, c2, c3] = controls(dt), t1 = c1.dir, t2 = c2.dir, t3 = c3.dir;
+    const [c1, c2, c3, twist] = controls(dt), t1 = c1.dir, t2 = c2.dir, t3 = c3.dir;
     const step = (c, rate) => (c.step === null ? rate * (c.duration ?? dt) : c.step);
     let clicked = false;
+
+    const rotation = turnPlane(p.R, p.A, twist.dir, step(twist, TURN), p.twist, dt);
+    if (rotation) {
+      p.R = clean(strip(strip(p.R, p.F), p.U));
+      p.A = clean(strip(strip(strip(p.A, p.F), p.U), p.R));
+      clicked = rotation === 'click';
+    }
 
     if (S.engaged) {
       // you have hold of a control sphere: the same keys push its marker instead.
@@ -211,7 +219,7 @@ const Player = (function () {
     if (c && !blockFirst && (player.grounded || player.attached)) { S.engaged = c; Sfx.engage(); return; }
     // nothing to steer: E picks a block up, or sets down the one you are carrying
     if (S.carrying) {
-      const to = holdPoint(0.95, 0.55), clear = S.carrying.hoop || !throughWall(holdPoint(0.62, 0.95), to, null);
+      const to = holdPoint(1.5, 0.55), clear = S.carrying.hoop || !throughWall(V4.madd(to, player.U, 0.4), to, null);
       if (clear && World.putDown(S.carrying, to, player.U)) { S.carrying = null; Sfx.put(); } else Sfx.nope();
     } else {
       const b = nearBlock();
@@ -232,7 +240,16 @@ const Player = (function () {
   function carryBlock() {
     const b = S.carrying, p = player;
     if (b && b.hoop) World.holdHoop(b, p);         // a hoop stays as it was when you took it (and is solid: see World.hoopGuard)
-    else if (b) World.hold(b, holdPoint(1.0, 0.7), M4.fromCols(p.F, p.R, p.A, p.U));   // out in front and low, so in first person it fills only the bottom of the view
+    else if (b) {
+      // Sweep the block along the reach so a thin wall cannot disappear between samples.
+      let forward = Math.min(0, World.sd(holdPoint(0, 0.7)) - b.P[0]);
+      for (let i = 0; i < 20 && forward < 1.5; i++) {
+        const clearance = World.sd(holdPoint(forward, 0.7)) - b.P[0];
+        if (clearance < 0.005) break;
+        forward = Math.min(1.5, forward + clearance);
+      }
+      World.hold(b, holdPoint(forward, 0.7), M4.fromCols(p.F, p.R, p.A, p.U));
+    }
   }
 
   // ------------------------------------------------------------ player physics

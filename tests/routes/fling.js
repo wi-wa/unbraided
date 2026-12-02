@@ -21,6 +21,6 @@
   // 7-8. take the block again and walk off the edge: through the violet pair, into the mint pit, high along z onto the tower
   E(); res.push(!!g.S.carrying, B.trim(X), leap(() => p.pos[2] > 19 && p.pos[3] > -0.5, 900), !!g.S.carrying); note('on the tower');
   // 9. the block on the gold plate; over the bridge to the beacon
-  res.push(B.goto([14, -0.9, 24.05, 0], 0.15), B.trim(Z)); E(); res.push(!g.S.carrying, B.wait(() => gate('bridge') > 0.99, 300));
-  res.push(B.goto(W.goal, 0.4, 900)); note('beacon');
+  res.push(B.goto([14, -0.9, 23.5, 0], 0.15), B.trim(Z)); E(); res.push(!g.S.carrying, B.wait(() => gate('bridge') > 0.99, 300));
+  res.push(B.goto([14, 0.5, 23.6, 0], 0.12), B.goto([14, 0.5, 25, 0], 0.12), B.goto(W.goal, 0.4, 900)); note('beacon');
   return res; }

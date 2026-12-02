@@ -50,7 +50,7 @@
   let wrongFor = {};
 
   level({
-    id: 'left-hand', zone: 1,
+    id: 'left-hand', twist: false, zone: 1,
     name: 'Left Hand',
     hint: 'You carry the key nose ahead, thumb on your right, and set it down the way you hold it. Each lock lies in a slot through a wall: face the slot and press E. The pale key above a slot shows how the key must lie in it; a lock that gets it the wrong way round sends it back where you found it. K and L turn you in the plane you see, J and Ø through the hidden direction, a quarter turn at a time.',
     lesson: 'A left hand and a right hand are the same shape, turned over through a direction a 3D world has not got. Half a turn, then half a turn through the hidden direction, and you face the same way with your sides exchanged; three quarter turns roll your thumb into the hidden direction; and which way you turn first decides where your right hand ends up.',

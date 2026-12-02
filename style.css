@@ -265,3 +265,7 @@ kbd {
 #sign-card strong { display: block; margin-bottom: 4px; }
 
 .sign-equation { text-align: center; font: italic 1.12em Georgia, serif; margin-bottom: 4px; }
+
+.tutorial-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+#levels .tutorial-row button { justify-content: center; font-weight: bold; }
+#levels .tutorial-row .done { background: var(--y); color: white; }

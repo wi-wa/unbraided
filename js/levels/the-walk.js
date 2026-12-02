@@ -123,7 +123,15 @@
     return Math.max(r-1, Math.abs(c*c+d*d-r*(1-r))/3,
       Math.hypot(c*c-d*d-(1-r)*a, 2*c*d-(1-r)*b)/4)*1.6-0.045;
   }, 'q/=1.6;float r=length(q.xy),c=q.z,d0=q.w;f=1.6*max(r-1.,max(abs(dot(q.zw,q.zw)-r*(1.-r))/3.,length(vec2(c*c-d0*d0,2.*c*d0)-(1.-r)*q.xy)/4.))-.045;', 'sky', 0.7);
-  level({ id: 'the-walk', zone: 0, name: 'The Walk', signs, bodies, plates,
+  const twistX = 62.5;
+  signs.splice(9, 0, { at: [twistX, -1.7, 0], face: [0, 1, 0], title: 'A direct twist',
+    text: 'So far the slice has only twisted round you as a side effect of a loop of turns. You can also twist it directly. [U] and [O] turn your right-hand direction into the hidden one and back. The way you face stays put. Things beside you slide out of the slice and hidden things slide in.' });
+  const post = (y, z, col, halfHeight) => bodies.push({ shape: 'box', P: [0.14, 0.18, 0.18, halfHeight],
+    at: [twistX + 3, y, z, 1.7], col, look: 'scenery', ghost: true });
+  post(0, 0, 'mustard', 0.6);
+  ['coral', 'sky', 'violet', 'mint', 'grass', 'rose', 'teal', 'cream'].forEach((col, i) =>
+    post(1.5 * Math.cos(i * quarter / 2), 1.5 * Math.sin(i * quarter / 2), col, 0.4));
+  level({ id: 'the-walk', twistAt: twistX - 2.8, zone: 0, name: 'The Walk', signs, bodies, plates,
     reset() { for (const show of shows.values()) show.t = 0; },
     tick({ dt, World }) {
       for (const show of shows.values()) show.t = World.plate(show.id).on ? 0 : show.t + dt;

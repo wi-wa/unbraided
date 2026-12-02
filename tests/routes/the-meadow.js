@@ -25,13 +25,13 @@
     res.push(walk(Y, 1.0), walk(X, 6.4), walk(neg(Y), 0.2), walk(X, 11.0)); rest(10); note('in the garden');
     // 7. back out; move the block from the path into the arch
     res.push(walk(neg(X), 6.6), walk(Y, 0.95), walk(neg(X), 5.2), B.face(neg(Y))); rest(10); E(); res.push(!!g.S.carrying); rest(70); res.push(gate.k < 0.05);
-    res.push(walk(Y, 2.6), walk(X, 7.6, 200) || p.pos[0] > 7.3); rest(10); E(); rest(70);
+    res.push(walk(Y, 2.6), walk(X, 6.72, 200)); rest(10); E(); rest(70);
     res.push(!g.S.carrying && on('w') && gate.k > 0.95); note('block under the arch, at ' + blk.c.slice(0, 2).map((v) => v.toFixed(2)));
     // 8. in through the gate, and take it out of the arch from the inside
     res.push(walk(neg(X), 6.9), walk(neg(Y), 0.2), walk(X, 9.6), walk(Y, 2.6), walk(neg(X), 8.0, 200) || p.pos[0] < 9.2); rest(10); note("at the arch, inside, x " + p.pos[0].toFixed(2)); E();
     res.push(!!g.S.carrying); rest(70); res.push(gate.k < 0.05); note('took it from the inside');
     // 9. set it at the foot of the terrace
-    res.push(walk(X, 9.6), walk(neg(Y), 0.9), walk(X, 11.2)); rest(10); E(); rest(20); res.push(!g.S.carrying); note('block at the foot, at ' + blk.c.slice(0, 2).map((v) => v.toFixed(2)));
+    res.push(walk(X, 9.6), walk(neg(Y), 0.9), walk(X, 10.65)); rest(10); E(); rest(20); res.push(!g.S.carrying); note('block at the foot, at ' + blk.c.slice(0, 2).map((v) => v.toFixed(2)));
     // 10. onto the block, and from its top onto the terrace
     res.push(B.advance(() => p.grounded && p.pos[3] > 1.55 && p.pos[0] > 13.3, 500)); note('on the terrace');
     res.push(walk(X,23)); rest();
@@ -51,7 +51,7 @@
     // 7. pick it up
     E(); res.push(!!g.S.carrying);
     // 8. round to the island with it
-    res.push(walk(X, 8.0), walk(Z, 7.2), walk(X, 13.5), walk(neg(Z), 1.0), !!g.S.carrying); rest(10);
+    res.push(walk(X, 8.0), walk(Z, 7.2), walk(X, 13.5), walk(neg(Z), 1.55), !!g.S.carrying); rest(10);
     // 9. set it on the plate
     E(); rest(60); res.push(!g.S.carrying && on('p') && door.k > 0.95); note('block on the plate at ' + blk.c.slice(0, 3).map((v) => v.toFixed(2)));
     // 10. up the spur, east through the door
@@ -74,7 +74,7 @@
     // 7-9. out to the west, -z, -y, +x into the start from behind
     res.push(walk(neg(X), -7.2), walk(neg(Z), 0), walk(neg(Y), 0), walk(X, -0.4), walk(neg(Y), -0.75), walk(X, -0.15), !!g.S.carrying); rest(10); note('home with the block ' + at());
     // 10. on the plate
-    E(); rest(50); res.push(!g.S.carrying && on('h') && pink.k > 0.95); note('block at ' + blk.c.slice(0, 3).map((v) => v.toFixed(2)));
+    B.goto([43.3, 8.25, 0, 0], 0.10); B.face(X); E(); rest(50); res.push(!g.S.carrying && on('h') && pink.k > 0.95); note('block at ' + blk.c.slice(0, 3).map((v) => v.toFixed(2)));
     // 11. through the door to the beacon
     res.push(walk(Y, 0.1) && (walk(X, 8.0) || won())); res.push(won() || B.goto(W.goal, 0.4, 600));
   }

@@ -25,11 +25,11 @@
   // 4. round the end of the right-hand wall, in at the orange door, and lift the block
   res.push(door('orange door') > 0.99, y(4.3), x(KX + 1.0)); E(); res.push(!!g.S.carrying, B.wait(() => door('orange door') < 0.01, 120)); note('block; the door is shut');
   // 5. the block goes out by the hatch: onto the orange plate in it
-  res.push(x(KX), y(3.5)); push(neg(Y)); E(); res.push(!g.S.carrying, on('slot'), B.wait(() => door('orange door') > 0.99, 120)); note('in the hatch, door open ' + door('orange door').toFixed(2));
+  res.push(x(KX), y(3.85)); face(neg(Y)); E(); res.push(!g.S.carrying, on('slot'), B.wait(() => door('orange door') > 0.99, 120)); note('in the hatch, door open ' + door('orange door').toFixed(2));
   // ... and you by the door, back round into the closet
   res.push(y(4.3), x(KX + 3.95), y(0), x(KX)); push(Y); E(); res.push(!!g.S.carrying); note('block, from the closet');
   // 6. into the front hatch, onto the pink plate
-  res.push(y(0)); push(Z); E(); res.push(!g.S.carrying, on('pink'), B.wait(() => door('pink door') > 0.99, 120)); note('pink ' + on('pink'));
+  res.push(y(0), z(-4.8)); face(Z); E(); res.push(!g.S.carrying, on('pink'), B.wait(() => door('pink door') > 0.99, 120)); note('pink ' + on('pink'));
   // 7. out of the alley and round the middle vault to its far side
   res.push(z(-4.85), x(KX + 4.0), z(4.25), x(KX), z(2.1)); note('in the middle vault');
   // 8. round the inner vault to its -z side
@@ -37,7 +37,7 @@
   // 9. the block, from this side of the hatch
   push(neg(Z)); E(); res.push(!!g.S.carrying, !on('pink')); note('block again; pink ' + on('pink'));
   // 10. onto the mint plate
-  res.push(z(-2.3), y(-1.0)); face(neg(Y)); E(); res.push(!g.S.carrying, on('mint'), B.wait(() => door('mint door') > 0.99, 120)); note('mint ' + on('mint'));
+  res.push(z(-2.3), y(-0.7)); face(neg(Y)); E(); res.push(!g.S.carrying, on('mint'), B.wait(() => door('mint door') > 0.99, 120)); note('mint ' + on('mint'));
   // 11. in to the beacon
   res.push(y(0), face(Z), B.hold(['KeyW'], won, 400));
   return res; }

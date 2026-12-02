@@ -29,13 +29,14 @@
   res.push(to(() => blockB.c, 0.85, 1500)); E(); res.push(g.S.carrying === blockB); note('block B');
   // 7. to the station's foot, on the still circle under its edge; set the block down there
   const foot = pt(Wv), flat = (d) => len(sub(d, add([0, 0, 0, 0], p.U, dot(d, p.U))));
-  res.push(to(() => pt(go(Wv, neg(Y), 2.2)), 0.2, 1500), B.follow(() => sub(foot, p.pos), () => flat(sub(foot, p.pos)) < 1.15, 300));
+  res.push(to(() => pt(go(Wv, neg(Y), 2.2)), 0.2, 1500), B.follow(() => sub(foot, p.pos), () => flat(sub(foot, p.pos)) < 1.72, 300));
   B.wait(() => len(p.vel) < 0.03, 90);
-  for (let k = 0; k < 80 && flat(sub(foot, p.pos)) > 0.97; k++) { B.steer(sub(foot, p.pos)); K.KeyW = true; B.step(); B.release(); B.step(3); }   // creep up to it
+  for (let k = 0; k < 80 && flat(sub(foot, p.pos)) > 1.53; k++) { B.steer(sub(foot, p.pos)); K.KeyW = true; B.step(); B.release(); B.step(3); }   // creep up to it
   B.wait(() => len(p.vel) < 0.03, 90); turn(sub(foot, p.pos)); E(); B.step(20);
   res.push(!g.S.carrying, len(sub(blockB.c, pt(Wv, 0.35))) < 0.15); note('block at the foot ' + len(sub(blockB.c, pt(Wv, 0.35))).toFixed(2));
   // 8. hop onto it, and jump onto the station
   B.wait(() => false, 120); res.push(len(sub(blockB.c, pt(Wv, 0.35))) < 0.15);       // (it stays put)
+  B.follow(() => sub(foot, p.pos), () => flat(sub(foot, p.pos)) < 0.98, 100);
   turn(sub(foot, p.pos)); K.KeyW = true; K.Space = true; B.step(10); K.Space = false; res.push(B.wait(() => p.grounded && p.ground === blockB, 120)); K.KeyW = false; B.step(10);
   turn(sub(pt(SD), p.pos)); K.KeyW = true; K.Space = true; B.step(14); K.Space = false;
   for (let k = 0; k < 120 && !(p.grounded && p.ground.name === 'station'); k++) B.step();     // W held until you land

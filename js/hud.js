@@ -36,13 +36,13 @@ const Hud = (function () {
   const INK = '#2b1b33', GOLD = '#f2b21c';
   const AXES = [['x', '#d8483f', [1, 0, 0]], ['y', '#3f9a45', [0, 1, 0]], ['z', '#3c63cf', [0, 0, 1]]];
 
-  // The globe is always seen from the same side: +x toward you and a little to the left,
-  // +y to the right, +z at the top. (z is drawn upward only because something has to be.)
+  // Read the globe looking along the heading from inside: +z is up and the
+  // initial +y sidestep is left on the globe. R toward A reads clockwise.
   const GVIEW = (function () {
     const az = 25 * Math.PI / 180, elv = 20 * Math.PI / 180;
     return {
       c: [Math.cos(az) * Math.cos(elv), Math.sin(az) * Math.cos(elv), Math.sin(elv)],   // toward the viewer
-      e1: [-Math.sin(az), Math.cos(az), 0],                                               // screen right
+      e1: [Math.sin(az), -Math.cos(az), 0],                                               // screen right
       e2: [-Math.cos(az) * Math.sin(elv), -Math.sin(az) * Math.sin(elv), Math.cos(elv)],  // screen up
     };
   })();
@@ -235,6 +235,7 @@ const Hud = (function () {
 
   function updateHud(dt) {
     updateSign();
+    $('twist-help').hidden = !S.twistAvailable;
     const p = player;
     // the orientation readout is your heading. Where up is plain w it is a unit vector in
     // (x, y, z); in levels where up can change it gains a fourth number.
@@ -244,7 +245,7 @@ const Hud = (function () {
     setText(el.ow, 'ow', fmt(v[3]));
     const p1 = (x) => { const r = Math.round(x * 10) / 10; return (r < 0 ? '−' : ' ') + Math.abs(r).toFixed(1); };
     setText(el.pos, 'pos', `position (${p.pos.map(p1).join(',')} ) m`);
-    setText(el.lvlNum, 'lvlNum', `LEVEL ${S.level}`);
+    setText(el.lvlNum, 'lvlNum', `LEVEL ${S.levelLabel}`);
     setText(el.lvlName, 'lvlName', World.level.name);
     setText(el.lvlTime, 'lvlTime', S.levelTime.toFixed(1));
     setText(el.lvlFalls, 'lvlFalls', String(S.falls));

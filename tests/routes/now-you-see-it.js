@@ -34,6 +34,6 @@
   // 10. the screen
   res.push(B.goto([25.4, 0, 0, 0], 0.15, 300), turn(X), B.wait(() => scr.c[2] > 2.79, 900), B.goto([29.2, 0, 0, 0], 0.2, 300));
   // 11. the crate at the foot of the terrace, then up
-  res.push(B.goto([29.6, 0, 0, 0], 0.1, 300), turn(X)); E(); res.push(!g.S.carrying);
+  res.push(B.goto([29.05, 0, 0, 0], 0.1, 300), turn(X)); E(); res.push(!g.S.carrying);
   res.push(B.advance(() => won() || (p.grounded && p.pos[3] > 1.5), 400), B.goto(W.goal, 0.4, 600));
   return res; }

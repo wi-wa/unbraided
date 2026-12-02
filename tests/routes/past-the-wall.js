@@ -13,7 +13,7 @@
   // 3. the block off the ferry
   B.face(X); E(); res.push(!!g.S.carrying);
   // 4. onto the orange plate: the door opens
-  res.push(B.goto([5.0, -0.5, 0, 0], 0.12)); B.face(neg(Y)); E();
+  res.push(B.goto([5.0, 0, 0, 0], 0.12)); B.face(neg(Y)); E();
   res.push(!g.S.carrying, W.plate('orange').on, B.wait(() => W.body('door').gate.k > 0.99, 120)); note('door open');
   // Step along the hidden direction before crossing the guarded yard.
   res.push(B.goto([5.0,-0.5,-0.72,0], 0.1));
@@ -22,7 +22,7 @@
   // 6. the other block
   res.push(B.goto([-0.75, 1.5, 0, 0], 0.12)); B.face(neg(X)); E(); res.push(!!g.S.carrying);
   // 7. onto the pink plate: the cage opens and the ferry goes home
-  res.push(B.goto([0.6, -0.55, 0, 0], 0.12)); B.face(neg(Y)); E();
+  res.push(B.goto([0.6, 0, 0, 0], 0.12)); B.face(neg(Y)); E();
   res.push(!g.S.carrying, W.plate('pink').on, B.wait(() => W.body('cage door').gate.k > 0.99, 120)); note('cage open');
   // 8. through the door again, 9. into the cage
   res.push(B.goto([2.6, 0, 0, 0], 0.15), B.goto([4.7, 0, 0, 0], 0.12), B.goto([7.0, 0, 0, 0], 0.15), B.goto(W.goal, 0.4, 600));

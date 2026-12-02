@@ -33,6 +33,7 @@
     <div><kbd>W</kbd><kbd>S</kbd> walk <kbd>A</kbd><kbd>D</kbd> sidestep</div>
     <div><kbd>K</kbd><kbd>L</kbd> turn left / right</div>
     <div><kbd>J</kbd><kbd>Ø</kbd> turn through the 4th axis</div>
+    <div id="twist-help" hidden><kbd>U</kbd><kbd>O</kbd> twist the slice</div>
     <div><kbd>I</kbd><kbd>M</kbd> look up / down</div>
     <div><kbd>mouse</kbd> turns (click to let it) <kbd>wheel</kbd> looks</div>
     <div><kbd>Space</kbd> jump</div>
@@ -79,7 +80,7 @@
     <p><b id="won-time">0.0</b> seconds &nbsp;·&nbsp; <b id="won-falls">0</b> falls</p>
     <p class="tip" id="won-lesson"></p>
     <p class="go" id="won-next">press <kbd>Enter</kbd> for the next level</p>
-    <p class="go hidden" id="won-end">That&rsquo;s every level so far. <kbd>Enter</kbd> for the menu.</p>
+    <p class="go hidden" id="won-end"><span id="won-end-message">That&rsquo;s every level so far.</span> <kbd>Enter</kbd> for the menu.</p>
     <p class="dim"><kbd>R</kbd> play it again &nbsp;·&nbsp; <kbd>Q</kbd> menu</p>
   </div>
 
@@ -119,6 +120,10 @@
 <script src="js/levels/which-way-is-down.js"></script>
 <script src="js/levels/two-wheels.js"></script>
 <script src="js/levels/perihelion.js"></script>
+<script src="js/levels/tut-a.js"></script>
+<script src="js/levels/tut-b.js"></script>
+<script src="js/levels/tut-c.js"></script>
+<script src="js/levels/tut-d.js"></script>
 <script src="js/levels/_order.js"></script>
 <script src="js/shaders.js"></script>
 <script src="js/renderer.js"></script>

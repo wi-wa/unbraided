@@ -47,7 +47,7 @@
     pieces: [
       // the deck, and the gold lift at its east end (posts and a lintel show how high it goes)
       { c: [-1.9, 0, 0], h: [1.5, 1.0, 1.0], top: 0, thick: 0.2, col: 'steel' },
-      { c: [0.3, 0, 0], h: [0.7, 1.0, 1.0], top: 0, thick: 0.2, col: 'mustard', name: 'lift', gate: { when: ['lb', 'lr'], by: [0, 0, 0, 3.0], time: 3 } },
+      { c: [0.3, 0, 0], h: [0.7, 1.45, 1.0], top: 0, thick: 0.2, col: 'mustard', name: 'lift', gate: { when: ['lb', 'lr'], by: [0, 0, 0, 3.0], time: 3 } },
       { c: [-0.48, 1.12, 0], h: [0.07, 0.07, 0.07], top: 4.9, bottom: -0.2, col: 'navy' },
       { c: [-0.48, -1.12, 0], h: [0.07, 0.07, 0.07], top: 4.9, bottom: -0.2, col: 'navy' },
       { c: [-0.48, 0, 0], h: [0.09, 1.2, 0.09], top: 5.05, thick: 0.15, col: 'mustard' },
@@ -73,7 +73,7 @@
       pylon(9, 0, -7.1, -1.0, 4.5),
     ],
     plates: [
-      { id: 'lb', at: [0.3, 0.55, 0, 0], r: 0.35, only: 'block', hold: 6, ride: 'lift', col: 'mustard' },
+      { id: 'lb', at: [0.3, 1.05, 0, 0], r: 0.35, only: 'block', hold: 6, ride: 'lift', col: 'mustard' },
       { id: 'lr', at: [0.3, -0.45, 0, 0], r: 0.4, only: 'player', ride: 'lift', col: 'mustard' },
       { id: 'g', at: [17.4, 1.1, 8.6, -0.8], r: 0.45, only: 'block', col: 'mustard' },
     ],

@@ -8,7 +8,7 @@
   res.push(B.goto([-1.4, 0, 0.1, 0], 0.15), B.face(X, 0.9999));
   res.push(B.hold(['KeyW'], () => upside() && p.pos[0] < 7.7, 1500)); note('under the bridge');
   // 4. beside the violet plate, facing it: the block goes up on the ceiling
-  res.push(B.goto([7.0, -0.5, 0, -0.5], 0.15), B.face(Y, 0.9999)); E(); res.push(!g.S.carrying && on('v')); note('violet ' + on('v'));
+  res.push(B.goto([7.0, -1.05, 0, -0.5], 0.15), B.face(Y, 0.9999)); E(); res.push(!g.S.carrying && on('v')); note('violet ' + on('v'));
   B.step(40);
   res.push(B.goto([6.0, -0.5, 0, -0.5], 0.2), B.goto([5.2, 0, 0, -0.5], 0.2), B.face(neg(X), 0.9999));
   // 5, 6. on under the bridge, past the curtain, onto the plain patch: down to the ledge
