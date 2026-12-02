@@ -918,9 +918,9 @@ vec3 bodyColor(vec4 m0, vec4 m1, vec4 P, vec4 m3, vec4 p, vec4 q, vec4 n, float 
     vec4 d = normalize(q);
     float nz = sin(d.x * 7.0 + 1.7 * sin(d.y * 5.0 + d.z * 4.0 + uTime * 0.6)) + sin(d.y * 8.0 + 1.3 * sin(d.z * 6.0 + d.w * 5.0 + 2.0 - uTime * 0.45))
       + sin(d.w * 6.5 + 1.5 * sin(d.x * 4.0 + 4.0 + uTime * 0.3));
-    c = mix(vec3(1.0, 0.60, 0.15), vec3(1.0, 0.94, 0.58), smoothstep(-0.7, 1.0, nz));
-    if (nz < -1.35) c = vec3(0.94, 0.38, 0.14);
-    glow = 1.0;
+    c = mix(vec3(1.0, 0.66, 0.22), vec3(1.0, 0.96, 0.70), smoothstep(-0.7, 1.0, nz));
+    if (nz < -1.35) c = vec3(0.98, 0.44, 0.16);
+    glow = 1.1;
     return c;
   }
   if (look == 2 && !top) {                           // brick courses, all the way round the wall's 3D faces
@@ -1533,9 +1533,9 @@ void main(){
       bloom = max(bloom,dust);
       float ang = atan(dot(oc, uCamU), dot(oc, uCamR));
       float rays = 0.75 + 0.25 * sin(ang * 9.0 + uTime * 0.35) * sin(ang * 4.0 - uTime * 0.22);
-      float cor = (0.55 * exp(-x * 3.2) + 0.30 * exp(-x * 0.9) * rays) * hid;
+      float cor = (0.75 * exp(-x * 3.2) + 0.40 * exp(-x * 0.9) * rays) * hid;
       col += vec3(1.0, 0.64, 0.24) * cor;
-      bloom = max(bloom, 0.75 * exp(-x * 3.2) * hid);
+      bloom = max(bloom, 0.95 * exp(-x * 3.2) * hid);
     }
   }
 

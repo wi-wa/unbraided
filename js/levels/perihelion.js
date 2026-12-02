@@ -92,7 +92,7 @@
     // (here the star), so put it back
     reset: (ctx) => { const g = ctx.World.goal; g[0] = 0; g[1] = 0; g[2] = 7.3; g[3] = 0; },
     bodies: [
-      { shape: 'glome', at: [0, 0, 0, 0], P: [5], gravity: { g0: 12, r0: 22, soi: 36, core: 5.25 }, look: 'sun', name: 'star' },
+      { shape: 'glome', at: [0, 0, 0, 0], P: [5], gravity: { g0: 12, r0: 22, soi: 36, core: 6.0 }, look: 'sun', name: 'star' },
       ring('ring 1', 22, 18, [Y, X], ['p'], 0.22, ['steel', 'hull']),
       ring('ring 2', 18, 14.3, [X, Z], ['p', 'q'], -0.2, ['teal', 'navy'], 'metal'),
       ring('ring 3', 14.3, 11.5, [X, Z], ['q', 'r'], 0.18, ['mustard', 'hull']),

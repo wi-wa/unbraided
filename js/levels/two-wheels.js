@@ -94,7 +94,7 @@
     goal: [1.65, -1.65, ST, 1.65],
     goalUp: Z,
     bodies: [
-      { shape: 'glome', at: [0, 0, 0, 0], P: [4.8], gravity: { g0: 12, r0: 11.8, soi: 25, core: 5.1 }, look: 'sun', name: 'star' },
+      { shape: 'glome', at: [0, 0, 0, 0], P: [4.8], gravity: { g0: 12, r0: 11.8, soi: 25, core: 5.8 }, look: 'sun', name: 'star' },
       { shape: 'ering', at: [0, 0, 0, 0], P: [14.8, 11.8, 0.8, 0.8, 0.1], mech: { link: true, console: ['s'], spin: 0, slew: 0.6, plane: [Y, X] }, flow: stream(0.25), look: 'rail', col: ['steel', 'hull'], name: 'outer ring' },
       { shape: 'ering', at: [0, 0, 0, 0], P: [11.8, 9.2, 0.8, 0.8, 0.1], mech: { link: true, console: ['s'], spin: 0, slew: 0.6, plane: [X, Z] }, flow: stream(-0.22), look: 'rail', col: ['teal', 'navy'], name: 'inner ring' },
       // the pad, on -y where the outer ring's long end comes through it, its rails and its sphere

@@ -219,7 +219,8 @@ const Hud = (function () {
     const scale = innerHeight * 0.59 / V4.dot(offset, cam.L);
     const w = card.offsetWidth, h = card.offsetHeight;
     const x = Math.max(8, Math.min(innerWidth - w - 8, innerWidth / 2 + scale * V4.dot(offset, cam.R) - w / 2));
-    let y = innerHeight / 2 - scale * (V4.dot(offset, cam.U) + 0.4) - h - 8;
+    // the card hangs from the middle of the board, so it covers the board and the ground, not the exhibit above
+    let y = innerHeight / 2 - scale * V4.dot(offset, cam.U);
     y = Math.max(8, Math.min(innerHeight - h - 8, y));
     const stats = $('stats').getBoundingClientRect(), compass = $('compass').getBoundingClientRect();
     if (x < stats.right + 8) y = Math.max(y, stats.bottom + 8);

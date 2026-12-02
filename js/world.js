@@ -242,12 +242,12 @@ const World = (function () {
     signs = [];
     for (const sign of def.signs || []) {
       const at = sign.at.concat(0).slice(0, 4), face = V4.norm(sign.face.concat(0));
-      const up = sign.up || UPW, centre = V4.madd(at, up, 1.4);
+      const up = sign.up || UPW, centre = V4.madd(at, up, 1.75);
       signs.push({ ...sign, centre });
       const [, , depth, width] = completeBasis([face, up]);
       const frame = Math.abs(face[1]) === 1 && up === UPW ? undefined : [width, face, depth, up];
-      specs.push({ shape: 'box', name: 'post', at: V4.madd(at, up, 0.5), frame,
-        P: [0.06, 0.06, 0.3, 0.5], col: 'slate', look: 'stone' });
+      specs.push({ shape: 'box', name: 'post', at: V4.madd(at, up, 0.68), frame,
+        P: [0.06, 0.06, 0.3, 0.68], col: 'slate', look: 'stone' });
       specs.push({ shape: 'box', name: sign.title, at: centre, frame,
         P: [0.6, 0.045, 0.3, 0.4], col: ['cream', 'ink'], look: 'sign' });
     }
