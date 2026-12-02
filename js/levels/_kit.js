@@ -22,7 +22,7 @@
    z is the hidden direction. From that frame, Ø turns you toward +z and J toward -z.
 
    Jump reference (walk 2.6 m/s): a tap clears about a 1.7 m gap or a 0.7 m step,
-   a held jump about 2.4 m or 1.3 m. Steps up to 0.35 m are walked over. A block is 0.7 m
+   a held jump about 2.4 m or 1.3 m. Steps up to 0.2 m are walked over (0.25 m stops you). A block is 0.7 m
    high and can be stood on. When laying out a route, check that no two platforms the route
    is NOT meant to join end up within a held jump of each other.
 

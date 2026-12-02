@@ -227,6 +227,15 @@ const World = (function () {
     if (SHAPES[key] && SHAPES[key].id < 100) throw new Error(`shape "${key}" is built in`);
     SHAPES[key] = { id: 100 + Object.keys(SHAPES).filter((k) => SHAPES[k].id >= 100 && k !== key).length, name: def.name || key, sd: def.sd, gl: def.gl, br: def.br, glsl: def.glsl || '' };
   }
+  /* A hoop: a ring of round wire, radius P[0], wire radius P[1], in the local x-y plane, drawn
+     out P[2] either way along local z (so that it can be seen from a slice a little beside its
+     own). The shape of the `hoop` blocks you carry; a fixed eye or hook can use it too. */
+  addShape('hoop', {
+    name: 'hoop',
+    sd: (q, P) => box2(hyp(hyp(q[0], q[1]) - P[0], q[3]) - P[1], abs(q[2]) - P[2]),
+    gl: (P) => `sdHoopRing(q,${v3(P)})`, br: (P) => hyp(P[0] + P[1], P[2]),
+    glsl: 'float sdHoopRing(vec4 q, vec3 P){ vec2 d = vec2(length(vec2(length(q.xy) - P.x, q.w)) - P.y, abs(q.z) - P.z); return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0); }',
+  });
 
   // Palette (flat cartoon colours)
   const C = {
@@ -338,6 +347,7 @@ const World = (function () {
         only: spec.plate.only || null, toggle: !!spec.plate.toggle, check: !!spec.plate.check, sensor: !!spec.plate.sensor, signal: false, wrong: false, on: false, was: false, level: 0, timer: 0 } : null,
       gate: spec.gate ? { when: [].concat(spec.gate.when), not: !!spec.gate.not, any: !!spec.gate.any, by: spec.gate.by.concat(0).slice(0, 4), time: spec.gate.time || 0.6, k: 0 } : null,
       carry: spec.carry ? { held: false, on: null, local: null, Rl: null, up: UPW.slice(), up0: spec.up ? V4.norm(spec.up.concat(0).slice(0, 4)) : null, fall: -1 } : null,
+      hoop: spec.hoop ? { pts: hoopPts(P), rel: null } : null,   // a block that is a thin ring (see "Hoops" below)
       ride: spec.ride ? { name: spec.ride, on: null, M0: null, c0: null } : null,   // carried round by another body
       ghost: !!spec.ghost,                    // drawn, but not there to bump into
       drive: spec.drive || null,              // (b, ctx) => void: the level places it itself each step, by setting b.c and b.R
@@ -391,6 +401,7 @@ const World = (function () {
       specs.push({ shape: 'c16', at: o.at.concat(0).slice(0, 4), P: [0.34], spin: [[0, 3, 1.1], [1, 2, 0.7]], col: ['mustard', 'cream'], name: 'shard', shard: true, ghost: true }); }
     for (const d of (def.blocks || [])) {
       const h = d.size || 0.35;
+      if (d.hoop) { specs.push({ shape: 'hoop', at: d.at.concat(0).slice(0, 4), P: [d.R || 0.42, d.t || 0.04, d.depth !== undefined ? d.depth : 0.15], frame: d.frame, rot: d.rot, col: d.col, look: d.look, name: d.name || 'hoop', carry: true, up: d.up, hoop: true }); continue; }
       specs.push({ shape: d.key ? 'key' : 'tess', at: d.at.concat(0).slice(0, 4), P: [h, h, h, h], frame: d.frame, col: d.col, name: d.name || (d.key ? 'key' : 'block'), carry: true, up: d.up });
     }
 
@@ -614,10 +625,12 @@ const World = (function () {
     for (const b of plates) Object.assign(b.plate, { on: false, was: false, signal: false, wrong: false, level: 0, timer: 0 });
     for (const b of blocks) { b.c = b.c0.slice(); b.R = b.R0.slice(); b.M = M4.transpose(b.R0); b.solid = true; b.carry.held = false; b.carry.fall = -1; }
     for (const b of blocks) rest(b, b.carry.up0);
+    for (const b of blocks) if (b.hoop) { b.hoop.rel = null; b.carry.fall = 0; }     // a hoop settles onto whatever it hangs on
     for (const b of bodies) if (b.shard) b.shard.got = false;
   }
   /** Note what a block is resting on, so that it rides along if that moves. */
   function rest(b, upGiven) {
+    if (b.hoop) return restHoop(b, upGiven || upAt(b.c));
     const up = upGiven || upAt(b.c), foot = V4.madd(b.c, up, -(b.P[0] + 0.06));
     b.solid = false;
     const d = sd(foot), on = d < 0.12 ? lastBody : null;
@@ -631,9 +644,10 @@ const World = (function () {
     for (const b of plates) {
       const P = b.plate, up = [b.R[12], b.R[13], b.R[14], b.R[15]], top = V4.madd(b.c, up, 0.03);
       // a lock (a plate with `fit`) takes only a key lying the way round it asks for: nose along F, thumb along R
-      let down = !P.fit && P.only !== 'block' && grounded && V4.dist(feet, top) < P.r + 0.12, wrong = false;
+      // (only from its own side: not through a thin deck by whoever stands on the other face of it)
+      let down = !P.fit && P.only !== 'block' && grounded && V4.dist(feet, top) < P.r + 0.12 && V4.dot(V4.sub(feet, top), up) > -0.2, wrong = false;
       if (P.sensor) down = !!P.signal;       // a sensor is switched by the level's own tick()
-      else if (P.only !== 'player') for (const k of blocks) if (!k.carry.held && k.carry.fall < 0 && V4.dist(V4.madd(k.c, k.carry.up, -k.P[0]), top) < P.r + 0.2) {
+      else if (P.only !== 'player') for (const k of blocks) if (!k.carry.held && k.carry.fall < 0 && V4.dist(V4.madd(k.c, k.carry.up, -k.P[0]), top) < P.r + 0.2 && V4.dot(V4.sub(k.c, top), up) > 0) {
         if (!P.fit || (k.shape === 'key' && V4.dot(k.R.slice(0, 4), P.fit.F) > 0.9 && V4.dot(k.R.slice(4, 8), P.fit.R) > 0.9)) down = true; else wrong = true;
       }
       if (P.toggle) { if (down && !P.was) P.on = !P.on; }          // a switch: each new press turns it over
@@ -643,20 +657,23 @@ const World = (function () {
       P.wrong = wrong && !P.on;
       P.level += ((P.on ? 1 : 0) - P.level) * min(1, dt * 12);
     }
+    // a hoop whose wire no longer touches anything (what it hung on has gone) drops
+    for (const b of blocks) if (b.hoop && !b.carry.held && b.carry.fall < 0 && hoopGap(b, b.c, b.R) > 0.03) { b.carry.fall = 0; b.carry.on = null; }
     // where "down" can change, a block that is not being carried falls to whatever is now below it
     for (const b of blocks) {
       if (b.carry.fall < 0 || b.carry.held) continue;
       b.carry.fall += gravG * dt;
-      let left = b.carry.fall * dt;
+      let left = b.carry.fall * dt, landed = false;
       b.solid = false;
       while (left > 0) {
-        const d = sd(V4.madd(b.c, gdown, b.P[0])), stepLen = min(left, max(d - 0.005, 0), 0.2);
-        if (d < 0.012) { left = -1; break; }
+        const d = b.hoop ? hoopGap(b, b.c, b.R) : sd(V4.madd(b.c, gdown, b.P[0])), stepLen = min(left, max(d - 0.005, 0), 0.2);
+        if (d < 0.012) { landed = true; break; }
         b.cPrev = b.c; b.c = V4.madd(b.c, gdown, stepLen); left -= max(stepLen, 0.004);
       }
       b.solid = true;
       dynC.set(b.c, b.dyn * 4);
-      if (left < 0) { b.carry.fall = -1; rest(b, V4.scale(gdown, -1)); }
+      if (landed) { b.carry.fall = -1; rest(b, V4.scale(gdown, -1)); }
+      else if (V4.dist(b.c, bounds.centre) > bounds.radius + 20) dropHome(b);   // fell out of the world: back where the level put it
     }
   }
   /** The block within reach of the point p, if any. */
@@ -664,6 +681,16 @@ const World = (function () {
     let best = null, bd = reach;
     for (const b of blocks) { const d = V4.dist(p, b.c); if (!b.carry.held && d < bd) { bd = d; best = b; } }
     return best;
+  }
+  /** True if nothing solid (besides `ignore`) lies on the straight way from a to b. */
+  function clearPath(a, b, ignore) {
+    const was = ignore ? ignore.solid : false;
+    if (ignore) ignore.solid = false;
+    const v = V4.sub(b, a), L = V4.len(v);
+    let ok = true;
+    for (let t = 0; t < L;) { const d = sd(V4.madd(a, v, t / L)); if (d < 0.02) { ok = false; break; } t += max(d, 0.02); }
+    if (ignore) ignore.solid = was;
+    return ok;
   }
   /** Carry a block: it stops being solid and goes wherever `hold` puts it. */
   function pickUp(b) { b.carry.held = true; b.carry.on = null; b.solid = false; }
@@ -678,9 +705,19 @@ const World = (function () {
     hold(b, b.c0, b.R0.slice());
     b.cPrev = b.c.slice(); b.RPrev = b.R;
     rest(b, b.carry.up0);
+    if (b.hoop) { b.hoop.rel = null; b.carry.fall = 0; }
+    else if (!b.carry.on && gravMode !== 'wells') {
+      // its home was on something that has moved away (a ferry): it drops to whatever is under it, if anything is
+      b.solid = false;
+      let t = 0;
+      for (let i = 0; i < 64 && t < 30; i++) { const d = sd(V4.madd(b.c, gdown, b.P[0] + t)); if (d < 0.02) break; t += max(d, 0.02); }
+      b.solid = true;
+      if (t < 30) b.carry.fall = 0;
+    }
   }
   /** Set a carried block down with its middle at c. False if there is no room or no floor there. */
   function putDown(b, c, up) {
+    if (b.hoop) return letGoHoop(b);
     const h = b.P[0];
     if (sd(c) < h * 0.9) return false;                       // something is in the way
     let p = c.slice(), t = 0;
@@ -691,6 +728,122 @@ const World = (function () {
     b.cPrev = b.c.slice(); b.RPrev = b.R;
     rest(b, up);
     return true;
+  }
+
+  // ------------------------------------------------------------------
+  // Hoops: a block that is a thin ring (blocks: [{ hoop: true, R, t }], shape 'stor').
+  // Carried, it keeps the pose it had relative to you when you took it, and it stays
+  // solid: its wire is sampled, and no move or turn of yours may put the wire into
+  // anything (hoopGuard). So a hoop threaded on a fixed ring cannot be pulled off it
+  // inside the slice. Let go (E), it drops straight down until its wire rests on
+  // something: a floor, or a ring it is threaded on.
+  // ------------------------------------------------------------------
+  const HOOP_N = 40;
+  /* Only the wire's own circle is sampled, not the depth P[2] it is drawn with: that depth is there
+     so that a hoop can be seen from a slice a little beside it. Carried, the depth lies along your
+     hidden direction, so what you see of the hoop in your slice is exactly what can bump into things. */
+  function hoopPts(P) {
+    const out = [];
+    for (let i = 0; i < HOOP_N; i++) { const a = 2 * Math.PI * i / HOOP_N; out.push([P[0] * Math.cos(a), P[0] * Math.sin(a), 0, 0]); }
+    return out;
+  }
+  /** The hoop's wire (its centre line) as world points, for the pose (c, R). */
+  function hoopWire(b, c = b.c, R = b.R) { return b.hoop.pts.map((q) => V4.add(c, M4.apply(R, q))); }
+  /** How far the wire of hoop b, posed at (c, R), is from touching anything; below 0 it is
+      inside something. The hoop itself does not count. hoopGap.body / .pt: where it is nearest. */
+  function hoopGap(b, c, R) {
+    const was = b.solid;
+    b.solid = false;
+    let g = 1e9, body = null, pt = null;
+    for (const q of b.hoop.pts) {
+      const x = V4.add(c, M4.apply(R, q)), d = sd(x) - b.P[1];
+      if (d < g) { g = d; body = lastBody; pt = x; }
+    }
+    b.solid = was; hoopGap.body = body; hoopGap.pt = pt;
+    return g;
+  }
+  /** A hoop rests on whatever its wire touches (and rides along if that moves). */
+  function restHoop(b, up) {
+    const g = hoopGap(b, b.c, b.R), on = g < 0.05 ? hoopGap.body : null;
+    b.carry.up = up; b.carry.on = on;
+    if (on) { b.carry.local = M4.apply(on.M, V4.sub(b.c, on.c)); b.carry.Rl = M4.mul(on.M, b.R); }
+  }
+  /** Let go of a hoop where it is: it drops until it rests on something. */
+  function letGoHoop(b) {
+    b.carry.held = false; b.solid = true; b.hoop.rel = null;
+    b.carry.fall = 0; b.carry.on = null;
+    b.cPrev = b.c.slice(); b.RPrev = b.R;
+    return true;
+  }
+  /** Hold a carried hoop where it was relative to you when you took it. p is the player
+      (pos, and the frame F R A U). As you take it, it comes up (or down) to the height you
+      carry a hoop at, 1.32 m, as far as it can go without its wire touching anything. */
+  function holdHoop(b, p) {
+    const M = M4.fromCols(p.F, p.R, p.A, p.U), Mt = M4.transpose(M);
+    if (!b.hoop.rel) {
+      // (and it is drawn into your slice: whatever it lay off it along your hidden direction is taken up, as far as it can go)
+      let c = b.c;
+      for (const [dir, want] of [[p.U, 1.32], [p.A, 0]]) {
+        const need = want - V4.dot(V4.sub(c, p.pos), dir), n = Math.ceil(Math.abs(need) / 0.03), c0 = c;
+        for (let i = 1; i <= n; i++) { const t = V4.madd(c0, dir, need * i / n); if (hoopGap(b, t, b.R) < 0.005) break; c = t; }
+      }
+      b.hoop.rel = { c: M4.apply(Mt, V4.sub(c, p.pos)), R: M4.mul(Mt, b.R) };
+    }
+    hold(b, V4.add(p.pos, M4.apply(M, b.hoop.rel.c)), M4.mul(M, b.hoop.rel.R));
+  }
+  /** Where the player stands and faces before a step (for hoopGuard). */
+  function hoopSnap(p) { return { pos: p.pos.slice(), fr: [p.F.slice(), p.R.slice(), p.A.slice(), p.U.slice()] }; }
+  /** After the player's step: if the hoop carried would have gone into anything, take back
+      what did it. The step is replayed in pieces short enough that the wire never skips
+      across a thin ring (3 cm of wire travel): first the turn, standing where you were,
+      which stops where the wire would touch; then the move, which slides along whatever the
+      wire meets, or stops. Speed into what it met is lost. A piece that does not make an
+      overlap worse is always allowed, so nothing can freeze you; and E always lets go. */
+  function hoopGuard(b, p, was) {
+    const rel = b.hoop.rel;
+    if (!rel || V4.dist(was.pos, p.pos) > 2) return;          // (through a portal everything goes together)
+    const TOL = -0.003, STEP = 0.03;
+    const gapAt = (pos, fr) => { const M = M4.fromCols(fr[0], fr[1], fr[2], fr[3]); return hoopGap(b, V4.add(pos, M4.apply(M, rel.c)), M4.mul(M, rel.R)); };
+    const ortho = (fr) => {
+      const U = V4.norm(fr[3]), F = V4.norm(V4.madd(fr[0], U, -V4.dot(fr[0], U)));
+      let R = V4.madd(fr[1], U, -V4.dot(fr[1], U)); R = V4.norm(V4.madd(R, F, -V4.dot(R, F)));
+      let A = V4.madd(fr[2], U, -V4.dot(fr[2], U)); A = V4.madd(A, F, -V4.dot(A, F)); A = V4.norm(V4.madd(A, R, -V4.dot(A, R)));
+      return [F, R, A, U];
+    };
+    const f0 = was.fr, f1 = [p.F, p.R, p.A, p.U];
+    let fr = f0, g = gapAt(was.pos, f0);
+    const turn = Math.max(...f0.map((v, k) => V4.dist(v, f1[k])));
+    if (turn > 1e-9) {
+      const n = Math.min(60, Math.ceil(turn * (V4.len(rel.c) + b.P[0]) / STEP));
+      for (let i = 1; i <= n; i++) {
+        const s = i / n, f = i === n ? f1 : ortho(f0.map((v, k) => V4.add(V4.scale(v, 1 - s), V4.scale(f1[k], s))));
+        const gi = gapAt(was.pos, f);
+        if (gi < TOL && gi < g) break;
+        fr = f; g = gi;
+      }
+      if (fr !== f1) { p.F = fr[0].slice(); p.R = fr[1].slice(); p.A = fr[2].slice(); p.U = fr[3].slice(); }
+    }
+    const want = p.pos, d = V4.sub(want, was.pos), L = V4.len(d), sinking = V4.dot(p.vel, p.U) < -0.3;
+    if (L < 1e-9) return false;
+    const n = Math.min(80, Math.ceil(L / STEP)), step = V4.scale(d, 1 / n);
+    let pos = was.pos.slice();
+    for (let i = 0; i < n; i++) {
+      let q = V4.add(pos, step), gi = gapAt(q, fr);
+      for (let it = 0; it < 4 && gi < TOL && gi < g; it++) {       // slide: back out along the surface the wire met
+        // (the normal by central differences along the axes: thin wires are too curved for the 5-point stencil,
+        // which would leak a little sideways push into directions the surface does not even vary in)
+        const x = hoopGap.pt, e = 0.002, nrm = V4.norm([0, 1, 2, 3].map((k) => { const a = x.slice(), c = x.slice(); a[k] += e; c[k] -= e; return sd(a) - sd(c); }));
+        q = V4.madd(q, nrm, 0.001 - gi);
+        gi = gapAt(q, fr);
+      }
+      if (gi < TOL && gi < g) break;                                // cannot slide: stop here
+      pos = q; g = gi;
+    }
+    p.pos = pos;
+    const back = V4.sub(pos, want), bl = V4.len(back);
+    if (bl > 1e-6) { const nb = V4.scale(back, 1 / bl), vn = V4.dot(p.vel, nb); if (vn < 0) p.vel = V4.madd(p.vel, nb, -vn); }
+    // true: the hoop has taken your weight (it stopped you coming down). You cannot hang by it: it slips from your hands.
+    return sinking && V4.dot(back, p.U) > 0.002;
   }
   /** Put everything where it is at level time tl, without counting it as motion. */
   function resetMotion(tl) {
@@ -867,7 +1020,8 @@ const World = (function () {
     body: (name) => bodies.find((b) => b.name === name) || null,
     console: (id) => consoles.find((b) => b.console.id === id) || null,
     sd, sdBody, grad, normal, normalOf, bodyAt, gravity, upAt, inCore,
-    stepKit, blockNear, pickUp, hold, putDown, dropHome,
+    stepKit, blockNear, clearPath, pickUp, hold, putDown, dropHome,
+    hoopGap, hoopWire, holdHoop, hoopSnap, hoopGuard,
     get plates() { return plates; }, get shards() { return bodies.filter((b) => b.shard); }, get gates() { return gates; }, get blocks() { return blocks; },
     portalCrossed, inThroat, portalPoint, portalVec,
     get lastBody() { return lastBody; },

@@ -70,6 +70,7 @@
     firstPerson: false, ghost: true, hurtFx: 0, check: null, shake: 0, bannerT: 0,
   };
   const player = {};
+  World.player = player;               // a level's own machinery (tick, drive) may read where you stand and which way you face
   let monsters = [], bolts = [], poofs = [];
   const cam = { pos: [0, 0, 0, 2], L: [1, 0, 0, 0], R: [0, 1, 0, 0], U: [0, 0, 0, 1], A: [0, 0, 1, 0], boom: BOOM };
 
@@ -441,30 +442,41 @@
     let best = null, bd = 2.0;
     for (const c of World.consoles) {
       const d = V4.dist(V4.madd(player.pos, player.U, CENTRE), c.c) - c.P[0];
-      if (d < bd) { bd = d; best = c; }
+      if (d < bd && d < (c.console.reach || 2.0)) { bd = d; best = c; }     // console.reach: a sphere that has to be stood right by
     }
     return best;
   }
   function toggleEngage() {
     if (S.engaged) { if (S.engaged.console.snap) S.engaged.marker = World.nearAxis(S.engaged.marker); S.engaged = null; Sfx.engage(); return; }
     const c = nearConsole();
-    if (c && (player.grounded || player.attached)) { S.engaged = c; Sfx.engage(); return; }
+    // empty-handed by a sphere and a block at once, E takes whichever is nearer
+    const nb = !S.carrying && c ? World.blockNear(centreOf(player)) : null;
+    const blockFirst = nb && V4.dist(centreOf(player), nb.c) - nb.P[0] < V4.dist(centreOf(player), c.c) - c.P[0];
+    if (c && !blockFirst && (player.grounded || player.attached)) { S.engaged = c; Sfx.engage(); return; }
     // nothing to steer: E picks a block up, or sets down the one you are carrying
     if (S.carrying) {
-      if (World.putDown(S.carrying, holdPoint(0.95, 0.55), player.U)) { S.carrying = null; Sfx.put(); } else Sfx.nope();
+      const to = holdPoint(0.95, 0.55), clear = S.carrying.hoop || !throughWall(holdPoint(0.62, 0.95), to, null);
+      if (clear && World.putDown(S.carrying, to, player.U)) { S.carrying = null; Sfx.put(); } else Sfx.nope();
     } else {
       const b = World.blockNear(centreOf(player));
-      if (b) { World.pickUp(b); S.carrying = b; carryBlock(); Sfx.pick(); }
+      if (b && (b.hoop || !throughWall(V4.madd(b.c, player.U, b.P[0]), b.c, b))) { World.pickUp(b); S.carrying = b; carryBlock(); Sfx.pick(); }
+      else if (b) Sfx.nope();
     }
   }
 
   // ------------------------------------------------------------ carrying
   /** A point in front of you: `f` metres ahead, `u` above your feet. */
+  /** A block may not pass through a wall: it does if both a high line (from your chest to `high`) and a low line
+      (from your knees to `low`) are blocked. Over a railing or under an arch, one of them is clear. */
+  function throughWall(high, low, ignore) {
+    return !World.clearPath(centreOf(player), high, ignore) && !World.clearPath(holdPoint(0, 0.3), low, ignore);
+  }
   function holdPoint(f, u) { return V4.madd(V4.madd(player.pos, player.F, f), player.U, u); }
   /** What you carry rides in front of your chest and turns with you, in all four directions. */
   function carryBlock() {
     const b = S.carrying, p = player;
-    if (b) World.hold(b, holdPoint(0.62, 0.95), M4.fromCols(p.F, p.R, p.A, p.U));
+    if (b && b.hoop) World.holdHoop(b, p);         // a hoop stays as it was when you took it (and is solid: see World.hoopGuard)
+    else if (b) World.hold(b, holdPoint(0.62, 0.95), M4.fromCols(p.F, p.R, p.A, p.U));
   }
 
   // ------------------------------------------------------------ player physics
@@ -518,7 +530,7 @@
         }
       }
     }
-    if (p.hopFrom && !p.attached && p.stickLock <= 0) for (let i = 0; i < 4; i++) acc[i] -= p.hopN[i] * STICK;   // straight back down
+    if (p.hopFrom && !p.attached && p.stickLock <= 0) for (let i = 0; i < 4; i++) acc[i] -= p.hopN[i] * (World.level.hop || STICK);   // straight back down
     const before = centreOf(p);
     for (let i = 0; i < 4; i++) { p.vel[i] += acc[i] * h; p.pos[i] += p.vel[i] * h; }
 
@@ -620,8 +632,9 @@
       const vn = V4.dot(V4.sub(p.vel, vb), n);
       for (let i = 0; i < 4; i++) p.vel[i] += n[i] * (JUMP - vn);
       // hopping off sticky ground, your boots keep hold of it at a distance and bring you back
-      p.hopFrom = p.attached; p.hopN = p.stickN.slice(); p.hopT = p.attached ? 4 : 0;
-      p.grounded = false; p.attached = null; p.stickLock = 0.45;
+      // (a level may set `hop`: the pull in m/s², 16 if it says nothing; more keeps a hop short, 0 lets go for good)
+      p.hopFrom = p.attached; p.hopN = p.stickN.slice(); p.hopT = p.attached && World.level.hop !== 0 ? 4 : 0;
+      p.grounded = false; p.attached = null; p.stickLock = 0.45 * STICK / (World.level.hop || STICK);
       p.coyote = 0; p.jumpBuf = 0; p.jumpHold = JUMP_HOLD;
       Sfx.jump();
     }
@@ -1155,22 +1168,28 @@
     return s[idx[1]] > 0.985 ? [idx[0], idx[1]].sort() : null;
   }
   const planeText = (me) => { const pl = planeOf(me); return pl ? pl.map((k) => 'xyzw'[k]).join('·') : 'tipping'; };
+  /** An elliptical ring (shape 'ering') lists its long axis first, in capitals; null for any other body. */
+  const longFirst = (b, pl) => {
+    if (!pl || b.shape !== 'ering') return null;
+    const f = b.mech.frame[b.P[0] >= b.P[1] ? 0 : 1];
+    return Math.abs(f[pl[0]]) >= Math.abs(f[pl[1]]) ? pl : [pl[1], pl[0]];
+  };
 
   /** Under the heading readout: every machine in the level and the plane it turns in. */
   function drawMachines() {
     const ms = World.bodies.filter((b) => b.mech);
-    const key = ms.map((b) => b.name + ':' + planeText(b.mech)).join('|');
+    const key = ms.map((b) => b.name + ':' + planeText(b.mech) + (longFirst(b, planeOf(b.mech)) || []).join('')).join('|');
     if (hudCache.mach === key) return;
     hudCache.mach = key;
     el.mach.textContent = '';
     for (const b of ms) {
       const row = document.createElement('div'), name = document.createElement('span'), val = document.createElement('span');
       name.textContent = b.name;
-      const pl = planeOf(b.mech);
+      const pl0 = planeOf(b.mech), lf = longFirst(b, pl0), pl = lf || pl0;
       if (!pl) { val.textContent = 'tipping'; val.className = 'tip'; }
       else pl.forEach((k, i) => {
         const a = document.createElement('span');
-        a.className = 'ax-' + 'xyzw'[k]; a.textContent = 'xyzw'[k];
+        a.className = 'ax-' + 'xyzw'[k]; a.textContent = lf && !i ? 'XYZW'[k] : 'xyzw'[k];
         if (i) val.append('·');
         val.append(a);
       });
@@ -1288,7 +1307,10 @@
 
   // ------------------------------------------------------------ loop
   const canvas = $('gl');
-  let scale = +params.get('scale') || 0.5, scaleCeil = 0.62, ema = 16.7, sinceAdj = 0;
+  // The working resolution, as a share of the screen's: one of a few steps (each change of size
+  // costs new buffers), up to native when the GPU keeps 60 fps.
+  const STEPS = [0.25, 0.33, 0.4, 0.5, 0.58, 0.67, 0.75, 0.83, 0.92, 1];
+  let step = 6, scale = +params.get('scale') || STEPS[step], scaleCeil = STEPS.length - 1, ema = 16.7, gpuEma = -1, gpuSeen = 0, sinceAdj = 0;
 
   function resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -1298,19 +1320,23 @@
   }
   addEventListener('resize', resize);
 
-  /** Trade internal resolution for frame rate (the picture is meant to be chunky anyway). */
+  /** Trade working resolution for frame rate, aiming at 60 fps. Where the browser reports how long
+      the GPU took, that decides (it shows the headroom); otherwise the time between frames does. */
   function adapt(ms) {
     if (TEST || ms > 200) return;
     ema += (ms - ema) * 0.08;
-    if (++sinceAdj < 45) return;
-    if (ema > 24) {
-      scaleCeil = Math.max(0.2, scale * 0.92);
-      scale = Math.max(0.18, scale * 0.85);
-      sinceAdj = 0;
-    } else if (ema < 17.8 && scale < scaleCeil - 0.01) {
-      scale = Math.min(scaleCeil, scale * 1.06);
-      sinceAdj = 0;
-    }
+    if (Renderer.gpuSeq !== gpuSeen) { gpuSeen = Renderer.gpuSeq; const g = Renderer.gpuMs; gpuEma = gpuEma < 0 ? g : gpuEma + (g - gpuEma) * 0.15; }
+    if (++sinceAdj < 40) return;
+    const set = (s) => { step = s; scale = STEPS[s]; sinceAdj = 0; gpuEma = -1; };
+    const slow = gpuEma >= 0 ? gpuEma > 14 : ema > 18.5;
+    if (slow && step > 0) {
+      scaleCeil = gpuEma >= 0 ? scaleCeil : step - 1;      // (without a GPU clock, a step that failed is not tried again soon)
+      set(Math.max(0, step - (ema > 30 ? 2 : 1)));
+    } else if (step < scaleCeil) {
+      // one step up costs about (next / this)^2 as much: go only if that still fits
+      const k = (STEPS[step + 1] / STEPS[step]) ** 2;
+      if (gpuEma >= 0 ? gpuEma * k < 12.5 : ema < 17.4) set(step + 1);
+    } else if (gpuEma < 0 && sinceAdj > 1800) scaleCeil = STEPS.length - 1;   // now and then, try higher again
   }
 
   function update(dt) {
@@ -1328,7 +1354,10 @@
       Sfx.unlock(); showBanner('a shard', 'found');
     }
     World.update(S.time, S.levelTime, dt);
+    const hoop = S.carrying && S.carrying.hoop ? S.carrying : null, hoopWas = hoop && World.hoopSnap(player);
     updatePlayer(dt);
+    // a carried hoop cannot go through things; if it would hold you up, it slips from your hands
+    if (hoop && S.carrying === hoop && World.hoopGuard(hoop, player, hoopWas)) { World.putDown(hoop); S.carrying = null; Sfx.put(); }
     carryBlock();
     updateCamera(dt);
     if (S.combat) {

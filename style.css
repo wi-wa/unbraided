@@ -198,6 +198,9 @@ kbd {
 #card-title p { margin: 7px 0; }
 #card-title .tip { padding: 5px 10px; }
 #card-title .go { margin: 8px 0 0; }
+#card-title .foot { display: flex; align-items: baseline; justify-content: center; gap: 22px; }
+#card-title .foot .dim { margin: 0; white-space: nowrap; }
+#card-title .foot .dim:empty { display: none; }
 /* three columns, one for each zone of the climb (the number of rows is set from the longest zone) */
 #levels { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(9, auto); grid-auto-flow: column; gap: 4px 10px; margin: 8px 0 2px; }
 #levels .zone { font-family: var(--mono); font-size: 11.5px; letter-spacing: 3px; text-transform: uppercase; opacity: 0.7; padding-left: 4px; }
@@ -249,8 +252,13 @@ kbd {
 
 /* a short window: tighten the menu so every level still fits without scrolling */
 @media (max-height: 800px) {
-  #card-title h1 { font-size: 38px; }
-  #card-title p { margin: 5px 0; }
+  #card-title { padding: 8px 28px 9px; }
+  #card-title h1 { font-size: 36px; }
+  #card-title .sub { margin: 2px 0 3px; font-size: 11px; }
+  #card-title p { margin: 4px 0; }
+  #card-title .keys { gap: 2px 16px; margin: 4px 0 2px; font-size: 13.5px; }
+  #card-title .tip { padding: 3px 10px; font-size: 13.5px; }
+  #card-title .go { margin: 5px 0 0; font-size: 17px; }
   #levels { gap: 3px 10px; margin: 6px 0 2px; }
   #levels .lvl { padding: 1px 8px; border-width: 2px; box-shadow: 2px 2px 0 var(--ink); font-size: 13px; }
   #levels .lvl b { width: 21px; height: 21px; line-height: 17px; }
