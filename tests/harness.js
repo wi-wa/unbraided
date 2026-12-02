@@ -27,6 +27,6 @@ async function shot(page, name) {
 }
 // a list of level ids or menu numbers from the command line, or null for all
 const pick = (arg) => (arg ? arg.split(',') : null);
-const picked = (sel, id, i) => !sel || sel.includes(id) || sel.includes(String(i + 1));
+const picked = (sel, id, i) => !sel || sel.includes(id) || sel.includes(String(i));
 const fail = (e) => { console.error('HARNESS FAIL', e.message); process.exit(1); };
 module.exports = { open, shot, pick, picked, fail };

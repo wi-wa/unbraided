@@ -15,7 +15,7 @@ A 4D puzzle-platformer in plain files (`index.html`, `style.css`, `js/*.js`): no
 
 ## Testing
 `tests/README.md`. Before a push: `tests/run.sh check.js` and `tests/run.sh play.js` (all levels win with no falls),
-plus `menu.js` if the title card changed. Every level has a scripted route in `tests/routes/<id>.js`; change it with
+plus `menu.js` if the title card changed and `enemy.js` if enemies changed. Every level has a scripted route in `tests/routes/<id>.js`; change it with
 the level. Look at pictures from `view.js` with the Read tool. Do not open the local `firefox` (it is a wrapper);
 the tests use Playwright's Chromium.
 

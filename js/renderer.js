@@ -270,6 +270,9 @@ const Renderer = (function () {
     const star = level.star(), shard = level.shard();
     gl.uniform4fv(loc(P, 'uStar'), star || [0, 0, 0, -1e9]);
     gl.uniform1f(loc(P, 'uStarR'), level.starR);
+    const mass = level.zone === 2 ? 0.25 + 0.75 * level.placeLenses(f.camPos) : 0;
+    gl.uniform4fv(loc(P, 'uLensPos'), level.lensPos);
+    gl.uniform1fv(loc(P, 'uLensR'), level.lensR);
     gl.uniform4fv(loc(P, 'uShard'), shard || [0, 0, 0, 0]);
     gl.uniform1f(loc(P, 'uShardOn'), shard ? 1 : 0);
     gl.uniform4fv(loc(P, 'uCapA'), f.capA);
@@ -335,6 +338,7 @@ const Renderer = (function () {
     gl.uniform2f(loc(Q, 'uLow'), lowW, lowH);
     gl.uniform1f(loc(Q, 'uTime'), f.time);
     gl.uniform1i(loc(Q, 'uRings'), Math.max(1, Math.min(3, Math.round(lowH / 620))));
+    gl.uniform1f(loc(Q, 'uMass'), mass);
     gl.uniform1f(loc(Q, 'uWarm'), 1 - level.stars);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     if (stopAfter === 3) { if (timing) gl.endQuery(timer.TIME_ELAPSED_EXT); return; }
@@ -347,6 +351,7 @@ const Renderer = (function () {
     gl.uniform1f(loc(Q, 'uLast'), native ? 1 : 0);
     gl.uniform2f(loc(Q, 'uOut'), outW, outH);
     gl.uniform1f(loc(Q, 'uTime'), f.time);
+    gl.uniform1f(loc(Q, 'uMass'), mass);
     gl.uniform1f(loc(Q, 'uDim'), f.dim);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     if (!native) {
@@ -357,7 +362,8 @@ const Renderer = (function () {
       gl.uniform2f(loc(Q, 'uOut'), outW, outH);
       gl.uniform1f(loc(Q, 'uSharp'), 0.55);
       gl.uniform1f(loc(Q, 'uTime'), f.time);
-        gl.uniform1f(loc(Q, 'uDim'), f.dim);
+      gl.uniform1f(loc(Q, 'uMass'), mass);
+      gl.uniform1f(loc(Q, 'uDim'), f.dim);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
     if (timing) gl.endQuery(timer.TIME_ELAPSED_EXT);

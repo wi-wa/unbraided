@@ -60,6 +60,7 @@
     name: 'Now You See It',
     hint: 'Platforms here slide along the hidden direction, z. Each is on your screen only while it passes through your slice. Turn to face z (Ø or J) and a sliding platform is an ordinary ferry: you can watch where it goes. The two lifts that take turns at the end of the pier do not go to the same place. E picks up the crate, and sets it down in front of you.',
     lesson: 'Nothing appeared or vanished. The platforms slid along z, into your slice and out of it, and when you rode one your slice slid with you, so the world seemed to change while you stood still. The wall you could not pass was only a few metres deep along z: the deck took you round it.',
+    enemies: [{ kind: 'drifter', at: [9,1.4,6.5,0.9], plane: [[0,1,0,0],[0,0,1,0]], radius: 1.7 }],
     start: { at: [-1, 0, 0] },
     goal: [33.0, 0, 0],
     pieces: [

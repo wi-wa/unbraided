@@ -18,6 +18,8 @@ const Player = (function () {
   const SNAP = 0.12;                       // rad: let go of a turning key this close to an axis and you settle onto it
   const SNAP_MIN = 0.15;                   // rad: ...if the key turned you at least this far (a short tap to fine-tune never snaps)
   const SNAP_RATE = 2.5;                   // rad/s: how fast you settle
+  const MOUSE = 0.0022, WHEEL = 0.0009;    // rad per pixel the mouse moves; per pixel the wheel scrolls
+  const MOUSE_HOLD = 0.12;                 // s: a mouse gesture counts as a held key until it has been still this long
   const JUMP = 4.2, JUMP_BOOST = 12, JUMP_HOLD = 0.16;
   const FEET_R = 0.28;                     // the ball you stand on
   const CENTRE = 0.8;                      // height of your middle above your feet
@@ -42,7 +44,7 @@ const Player = (function () {
       attached: null, stickN: st.U.slice(), stickLock: 0, hopFrom: null, hopN: st.U.slice(), hopT: 0,
       jumpHold: 0, coyote: 0, jumpBuf: 0, spaceWas: false, portalCool: 0,
       // per-plane turning state: the key last held, and how much settling onto an axis is left after you let go
-      turn1: {}, turn2: {}, turn3: {}, tilt: {}, push: [{}, {}, {}, {}], pushOf: null,
+      turn1: {}, turn2: {}, turn3: {}, tilt: {}, push: [{}, {}, {}, {}], pushOf: null, mouseHold: [{}, {}, {}],
       phase: 0,
     });
     tidy(player);
@@ -121,11 +123,27 @@ const Player = (function () {
     return !player.grounded && !player.attached && V4.len(World.gravity(player.pos, true)) < 0.3;
   }
 
+  /* The three turning controls: K/L, J/Ø, I/M. The mouse does the same: left / right as K / L,
+     up / down as Ø / J, the wheel as I / M. Moving it counts as holding the key until it has been
+     still for MOUSE_HOLD, so letting it rest near an axis settles you onto it, as letting go of a key does.
+     Each gives { dir, step }: step null means a key, which turns at its own rate. */
+  function controls(dt) {
+    const m = Game.mouse, p = player;
+    const amt = [m.x * MOUSE, -m.y * MOUSE, -m.wheel * WHEEL];
+    m.x = m.y = m.wheel = 0;
+    return [held('KeyL') - held('KeyK'), held('Semicolon') - held('KeyJ'), held('KeyI') - held('KeyM')].map((k, i) => {
+      const h = p.mouseHold[i];
+      if (k) { h.t = 0; return { dir: k, step: null }; }
+      if (amt[i]) { h.t = MOUSE_HOLD; h.dir = Math.sign(amt[i]); return { dir: h.dir, step: Math.abs(amt[i]) }; }
+      if (h.t > 0) { h.t -= dt; return { dir: h.dir, step: 0 }; }
+      return { dir: 0, step: 0 };
+    });
+  }
+
   function updateTurning(dt) {
     const p = player;
-    const t1 = held('KeyL') - held('KeyK');
-    const t2 = held('Semicolon') - held('KeyJ');
-    const t3 = held('KeyI') - held('KeyM');
+    const [c1, c2, c3] = controls(dt), t1 = c1.dir, t2 = c2.dir, t3 = c3.dir;
+    const step = (c, rate) => (c.step === null ? rate * dt : c.step);
     let clicked = false;
 
     if (S.engaged) {
@@ -133,10 +151,10 @@ const Player = (function () {
       // K/L toward your left / right, J/Ø through the hidden axis, I/M up / down, W/S away / toward.
       if (p.pushOf !== S.engaged) { p.pushOf = S.engaged; p.push = [{}, {}, {}, {}]; }
       const m = S.engaged.marker;
-      [[t1, p.R], [t2, p.A], [t3, p.U], [held('KeyW') - held('KeyS'), p.F]].forEach(([dir, axis], i) => {
+      [[c1, p.R], [c2, p.A], [c3, p.U], [{ dir: held('KeyW') - held('KeyS'), step: null }, p.F]].forEach(([c, axis], i) => {
         const y = strip(axis, m), l = V4.len(y);
         if (l < 1e-4) return;
-        if (turnPlane(m, V4.scale(y, 1 / l), dir, TURN * dt, p.push[i], dt) === 'click') clicked = true;
+        if (turnPlane(m, V4.scale(y, 1 / l), c.dir, step(c, TURN), p.push[i], dt) === 'click') clicked = true;
       });
       S.engaged.marker = clean(m);
       if (S.engaged.console.snap && !t1 && !t2 && !t3 && !held('KeyW') && !held('KeyS')) S.engaged.marker = V4.toward(S.engaged.marker, World.nearAxis(S.engaged.marker), 2.5 * dt);
@@ -144,21 +162,21 @@ const Player = (function () {
       return;
     }
 
-    // K/L: forward <-> right. J/Ø: forward <-> hidden.
-    let r = turnPlane(p.F, p.R, t1, TURN * dt, p.turn1, dt);
+    // K/L (mouse left / right): forward <-> right. J/Ø (mouse down / up): forward <-> hidden.
+    let r = turnPlane(p.F, p.R, t1, step(c1, TURN), p.turn1, dt);
     if (r) { retidy(p, 'R'); clicked = clicked || r === 'click'; }
-    r = turnPlane(p.F, p.A, t2, TURN * dt, p.turn2, dt);
+    r = turnPlane(p.F, p.A, t2, step(c2, TURN), p.turn2, dt);
     if (r) { retidy(p, 'A'); clicked = clicked || r === 'click'; }
 
     if (adrift()) {
       // weightless and touching nothing: I/M pitch your whole body, forward <-> up, about your middle
       const c = V4.madd(p.pos, p.U, CENTRE);
-      r = turnPlane(p.F, p.U, t3, TURN * dt, p.turn3, dt);
+      r = turnPlane(p.F, p.U, t3, step(c3, TURN), p.turn3, dt);
       if (r) { retidy(p, 'U'); p.pos = V4.madd(c, p.U, -CENTRE); clicked = clicked || r === 'click'; }
     } else {
       // otherwise I/M only tilt the gaze: they never change where you walk. Let go near level and it levels.
       const st = p.tilt;
-      if (t3) { if (st.dir !== t3) { st.from = p.pitch; st.turned = 0; } st.turned += PITCH * dt; p.pitch = clamp(p.pitch + t3 * PITCH * dt, -1.45, 1.45); st.dir = t3; st.snap = false; }
+      if (t3) { if (st.dir !== t3) { st.from = p.pitch; st.turned = 0; } const s = step(c3, PITCH); st.turned += s; p.pitch = clamp(p.pitch + t3 * s, -1.45, 1.45); st.dir = t3; st.snap = false; }
       else if (st.dir) { st.dir = 0; st.snap = st.turned >= SNAP_MIN && Math.abs(p.pitch) <= SNAP && p.pitch !== 0 && st.from !== 0; }
       if (st.snap) {
         p.pitch -= Math.sign(p.pitch) * Math.min(Math.abs(p.pitch), SNAP_RATE * dt);
@@ -401,7 +419,7 @@ const Player = (function () {
       S.gdown = World.gdown.slice();
       for (const c of World.consoles) if (c.console.gravity && c !== S.engaged) c.marker = World.gdown.slice();
     }
-    return lost;
+    return lost || World.caught(p);
   }
 
   function checkGoal() {

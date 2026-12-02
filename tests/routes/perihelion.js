@@ -20,13 +20,13 @@
     // 1
     push('p', Wv); note('p x>w');
     // 2: ring 1 to its short end on +w, across onto ring 2
-    res.push(B.goto([0, -16.5, 0, 2.4], 0.4, 600), B.wait(on('ring 1'), 120));
+    res.push(B.goto([0, -22, 0, 2.4], 0.4, 600), B.wait(on('ring 1'), 120));
     res.push(along(R1, thOf(R1, Wv), 0.35)); note('at the w crossing');
     // 3: ring 2 to its short end on +z, then drop onto ring 3 there
     res.push(along(R2, thOf(R2, Z), 0.35), on('ring 2')()); note('over ring 3');
     off(X, 'ring 3', R2, Z);
     // 4: ring 3 to its long end on +x, into the upper room along z
-    res.push(along(R3, thOf(R3, X), 0.45, 0.18)); res.push(B.goto([10.5, 0, 0.2, 0], 0.3, 600), B.wait(on('upper room'), 60)); note('in the upper room');
+    res.push(along(R3, thOf(R3, X), 0.45, 0.18)); res.push(B.goto([14.5, 0, 0.2, 0], 0.3, 600), B.wait(on('upper room'), 60)); note('in the upper room');
     // 5-6
     push('q', Z, Wv); note('q x>z>w');
     // 7: out on ring 2 (its short end runs through the room along z), round to -x, drop onto ring 3
@@ -35,7 +35,7 @@
     // 8: ring 3 to its short end on +x, into the lower room along w
     { const f0 = g.S.falls; const a0 = angle(R3), t0 = thOf(R3, X); note('ring 3 angle ' + a0.toFixed(2) + ' -> ' + t0.toFixed(2));
       res.push(along(R3, t0, 0.45, 0.2)); note('ring 3 near +x, falls ' + (g.S.falls - f0) + ' ' + (p.ground && p.ground.name)); }
-    res.push(B.goto([7.7, 0, 0, 0.2], 0.3, 600), B.wait(on('lower room'), 60)); note('in the lower room');
+    res.push(B.goto([11.7, 0, 0, 0.2], 0.3, 600), B.wait(on('lower room'), 60)); note('in the lower room');
     // 9-11
     push('r', Y, Z, X); note('r x>y>z>x');
     // 12: out on ring 3 to -x, across onto ring 4

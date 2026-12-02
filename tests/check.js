@@ -50,10 +50,10 @@ LEVELS.forEach((L, i) => {
       const over = bounds(b);
       if (over > 2e-3) { bad++; warn.push(`${b.shape} "${b.name}" reaches ${over.toFixed(3)} past its bounds`); }
     }
-    console.log(String(i + 1).padStart(2), L.id.padEnd(18), `bodies ${String(B.length).padStart(3)} (flat ${terr}, other ${B.length - terr}, moving ${World.dyn.length})`,
+    console.log(String(i).padStart(2), L.id.padEnd(18), `bodies ${String(B.length).padStart(3)} (flat ${terr}, other ${B.length - terr}, moving ${World.dyn.length})`,
       `plates ${World.plates.length} gates ${World.gates.length} blocks ${World.blocks.length} portals ${World.portals.length / 2} spheres ${World.consoles.length}`,
       `steps ${steps}`, warn.length ? '! ' + warn.join(', ') : '');
-  } catch (e) { bad++; console.log(String(i + 1).padStart(2), L.id.padEnd(18), 'DOES NOT LOAD:', e.message); }
+  } catch (e) { bad++; console.log(String(i).padStart(2), L.id.padEnd(18), 'DOES NOT LOAD:', e.message); }
 });
 console.log(bad ? bad + ' PROBLEMS' : 'all good', '|', LEVELS.length, 'levels,', ORDER.length - LEVELS.length, 'stubs');
 process.exit(bad ? 1 : 0);

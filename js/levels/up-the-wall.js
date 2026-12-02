@@ -34,6 +34,8 @@
     hint: 'Teal ground is sticky: it holds your feet and your "up" turns with it, round any curve. Plain stone does not hold you: hanging from it, you fall. A jump off teal ground lets go of it, and you fly the way your head points. E picks the block up and sets it down on whatever you are standing on. A plate only feels what rests on its own face.',
     lesson: 'Up was never one direction: it was whichever face you stood on. The plate was under a floor you had already walked over, and the beacon under an island you had already landed on. Holding on took you round the edges; letting go of a ceiling dropped you, and letting go of a wall threw you sideways.',
     hop: 0,
+    signs: [{ at: [-2.1,0.94,0], face: [0,-1,0], title: 'Sticky ground',
+      text: 'Teal ground holds your feet as you walk around a curve. Your head follows the surface, so a wall can become your floor. When you jump you let go and travel the way your head points.' }],
     start: { at: [-3.8, 0, 0], F: [1, 0, 0, 0] },
     goal: [2.6, 0, 6.9, -5.8],
     goalUp: [0, 0, 0, -1],

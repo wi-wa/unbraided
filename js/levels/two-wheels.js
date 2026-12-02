@@ -1,6 +1,6 @@
 'use strict';
-// Two ellipses round one star, a long end and a short end each. The outer one reaches 12 m
-// along its long axis and 9 m along its short one; the inner one 9 m and 6.4 m. So the inner
+// Two ellipses round one star, a long end and a short end each. The outer one reaches 14.8 m
+// along its long axis and 11.8 m along its short one; the inner one 11.8 m and 9.2 m. So the inner
 // ring's long ends are level with the outer ring's short ends: where those two lie on one
 // axis the rings cross and you walk from one to the other. Wherever else they share an axis
 // one passes over the other and you can only drop. The one sphere holds both rings: pushing
@@ -8,7 +8,7 @@
 // it carries is where its ends point. The pad hangs on -y at the outer ring's long end
 // (its rails drop wherever the ring runs through). The block is in a roofed hut at +w that
 // you can only walk into along x, from the inner ring's short end. The station is on +z,
-// 6.4 m out; its plate wants the block and opens the cap over the beacon.
+// 9.3 m out; its plate wants the block and opens the cap over the beacon.
 // The marker starts on x, which is where the rings cross (outer short = inner long), and it
 // carries that role wherever it goes: the crossing goes where the marker goes. To swap the
 // other two axes the marker has to go once round a triangle.
@@ -73,7 +73,7 @@
 }`,
   });
   // the pad's rails: a frame across each face of the pad, and a door in it that sinks while the outer ring runs through it
-  const PAD = 12.13, rail = (k, s) => {
+  const PAD = 14.93, rail = (k, s) => {
     const at = [0, -PAD - 0.35, 0, 0], P = [1.3, 0.35, 1.3, 1.3, 0.85, 1, 0.85, 0.85]; at[k] = s * 1.32; P[k] = 0.04; P[4 + k] = 1;
     return { shape: 'jframe', at, P, look: 'metal', col: 'hull', name: 'rail' };
   }, door = (k, s) => {
@@ -83,7 +83,7 @@
       b.k = Math.min(1, Math.max(0, (b.k || 0) + (open ? 1 : -1) * ctx.dt / 0.5)); if (!ctx.dt) b.k = open ? 1 : 0;
       b.c = b.c0.slice(); b.c[1] += 1.0 * b.k; } };
   };
-  const ST = 6.5, HUT = 6.5;
+  const ST = 9.3, HUT = 9.3;
   level({
     id: 'two-wheels', zone: 2,
     name: 'Two Wheels',
@@ -94,9 +94,9 @@
     goal: [1.65, -1.65, ST, 1.65],
     goalUp: Z,
     bodies: [
-      { shape: 'glome', at: [0, 0, 0, 0], P: [2.0], gravity: { g0: 12, r0: 9, soi: 22, core: 3.0 }, look: 'sun', name: 'star' },
-      { shape: 'ering', at: [0, 0, 0, 0], P: [12, 9, 0.8, 0.8, 0.1], mech: { link: true, console: ['s'], spin: 0, slew: 0.6, plane: [Y, X] }, flow: stream(0.25), look: 'rail', col: ['steel', 'hull'], name: 'outer ring' },
-      { shape: 'ering', at: [0, 0, 0, 0], P: [9, 6.4, 0.8, 0.8, 0.1], mech: { link: true, console: ['s'], spin: 0, slew: 0.6, plane: [X, Z] }, flow: stream(-0.22), look: 'rail', col: ['teal', 'navy'], name: 'inner ring' },
+      { shape: 'glome', at: [0, 0, 0, 0], P: [4.8], gravity: { g0: 12, r0: 11.8, soi: 25, core: 5.1 }, look: 'sun', name: 'star' },
+      { shape: 'ering', at: [0, 0, 0, 0], P: [14.8, 11.8, 0.8, 0.8, 0.1], mech: { link: true, console: ['s'], spin: 0, slew: 0.6, plane: [Y, X] }, flow: stream(0.25), look: 'rail', col: ['steel', 'hull'], name: 'outer ring' },
+      { shape: 'ering', at: [0, 0, 0, 0], P: [11.8, 9.2, 0.8, 0.8, 0.1], mech: { link: true, console: ['s'], spin: 0, slew: 0.6, plane: [X, Z] }, flow: stream(-0.22), look: 'rail', col: ['teal', 'navy'], name: 'inner ring' },
       // the pad, on -y where the outer ring's long end comes through it, its rails and its sphere
       { shape: 'box', at: [0, -PAD + 0.1, 0, 0], P: [1.3, 0.1, 1.3, 1.3], look: 'metal', col: 'hull', name: 'pad' },
       ...[0, 2, 3].flatMap((k) => [rail(k, 1), rail(k, -1), door(k, 1), door(k, -1)]),
@@ -116,10 +116,10 @@
     ],
     plates: [{ id: 'st', at: [-0.8, 0.8, ST, -0.8], r: 0.45, up: Z, only: 'block', col: 'mint' }],
     blocks: [{ at: [0, 0.55, 0.55, HUT + 0.36], col: 'mustard' }],
-    shard: [-7.3, 0, 0, 0],
+    shard: [-10.1, 0, 0, 0],
     solids: [
       { t: 'c16', at: [-9, 5, 8, 6], P: [1.0], spin: [[0, 3, 0.4], [1, 2, 0.3]], col: ['violet', 'pink'] },
-      { t: 'ring', at: [0, 0, 0, 0], P: [15.5, 0.04, 0.04, 0.04], rot: [[0, 2, 0.4]], spin: [[0, 1, 0.05]], col: ['steel', 'hull'] },
+      { t: 'ring', at: [0, 0, 0, 0], P: [18.3, 0.04, 0.04, 0.04], rot: [[0, 2, 0.4]], spin: [[0, 1, 0.05]], col: ['steel', 'hull'] },
     ],
   });
 }

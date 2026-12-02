@@ -14,10 +14,10 @@ const { open, shot, pick, picked, fail } = require('./harness');
     if (!picked(sel, id, i)) continue;
     played++;
     const file = path.join(__dirname, 'routes', id + '.js');
-    if (!fs.existsSync(file)) { all = false; console.log(String(i + 1).padStart(2), id.padEnd(18), 'NO ROUTE'); continue; }
+    if (!fs.existsSync(file)) { all = false; console.log(String(i).padStart(2), id.padEnd(18), 'NO ROUTE'); continue; }
     const r = await page.evaluate(([i, src]) => window.__bot.playRoute(i, (0, eval)(src)), [i, fs.readFileSync(file, 'utf8')]);
     if (!r.won || r.falls) all = false;
-    console.log(String(i + 1).padStart(2), id.padEnd(18), r.won ? 'WON ' : 'FAILED', String(r.time).padStart(6) + 's', 'falls', r.falls, r.shard ? 'shard' : '', 'steps', r.steps,
+    console.log(String(i).padStart(2), id.padEnd(18), r.won ? 'WON ' : 'FAILED', String(r.time).padStart(6) + 's', 'falls', r.falls, r.shard ? 'shard' : '', 'steps', r.steps,
       r.won && !process.env.LOG ? '' : JSON.stringify(r).slice(-900));
     await page.evaluate(() => window.__game.tick(1 / 60));    // draw a frame too: the HUD and renderer run only then
     if (process.env.SHOTS) await shot(page, 'L_' + id);

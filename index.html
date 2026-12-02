@@ -11,11 +11,12 @@
 
 <div id="hud" class="hidden">
   <div id="stats" class="panel">
-    <div class="lvl"><b id="lvl-num">LEVEL 1</b><span id="lvl-name"></span></div>
+    <div class="lvl"><b id="lvl-num">LEVEL 0</b><span id="lvl-name"></span></div>
     <div class="row"><span>TIME <b id="lvl-time">0.0</b></span><span>FALLS <b id="lvl-falls">0</b></span><span id="lvl-shard"></span></div>
     <div id="hint"></div>
   </div>
 
+  <aside id="sign-card" class="panel"><strong></strong><div></div></aside>
   <div id="orient" class="panel">
     <div class="cap">orientation · unit vector</div>
     <div class="vec"><i>[</i><span id="ox" class="ax-x"></span><span id="oy" class="ax-y"></span><span id="oz" class="ax-z"></span><span id="ow" class="ax-w"></span><i>]</i></div>
@@ -33,6 +34,7 @@
     <div><kbd>K</kbd><kbd>L</kbd> turn left / right</div>
     <div><kbd>J</kbd><kbd>Ø</kbd> turn through the 4th axis</div>
     <div><kbd>I</kbd><kbd>M</kbd> look up / down</div>
+    <div><kbd>mouse</kbd> turns (click to let it) <kbd>wheel</kbd> looks</div>
     <div><kbd>Space</kbd> jump</div>
     <div class="free-only"><kbd>E</kbd> take / let go of controls</div>
     <div class="dim"><kbd>R</kbd> restart <kbd>P</kbd> pause <kbd>H</kbd> hide</div>
@@ -57,11 +59,12 @@
       <div><kbd>J</kbd><kbd>Ø</kbd> turn through the 4th axis</div>
       <div><kbd>I</kbd><kbd>M</kbd> look up / down</div>
       <div><kbd>E</kbd> use a sphere, carry a block</div>
+      <div class="wide">the <kbd>mouse</kbd> turns too (click the picture; <kbd>Esc</kbd> frees it): left / right like <kbd>K</kbd><kbd>L</kbd>, up / down like <kbd>Ø</kbd><kbd>J</kbd>; the <kbd>wheel</kbd> looks up / down</div>
       <div class="wide dim">adrift in space, <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> <kbd>Space</kbd> are jets and <kbd>I</kbd><kbd>M</kbd> pitch you</div>
     </div>
     <p class="tip"><span class="sw gd"></span> The beacon is gold when it is in your slice. <span class="sw cy"></span> Cyan or <span class="sw mg"></span> magenta means it is beside your slice: turn <kbd>J</kbd> for cyan, <kbd>Ø</kbd> for magenta. <span class="dim">Let go of a turn near an axis and it settles onto it. Ø is the key to the right of L. A small blue plate is a checkpoint. Every level hides one shard ◆.</span></p>
     <div id="levels" role="group" aria-label="levels"></div>
-    <div class="foot"><p class="go">press <kbd>Enter</kbd> to play level <span id="start-n">1</span></p><p class="dim" id="shard-n"></p></div>
+    <div class="foot"><p class="go">press <kbd>Enter</kbd> to play level <span id="start-n">0</span></p><p class="dim" id="shard-n"></p></div>
   </div>
 
   <div class="card small hidden" id="card-pause">
@@ -88,9 +91,8 @@
 <script src="js/shapes.js"></script>
 <script src="js/world.js"></script>
 <script src="js/levels/_kit.js"></script>
-<script src="js/levels/dune-hop.js"></script>
-<script src="js/levels/around-the-corner.js"></script>
-<script src="js/levels/there-and-back.js"></script>
+<script src="js/levels/the-walk.js"></script>
+<script src="js/levels/the-meadow.js"></script>
 <script src="js/levels/long-way-round.js"></script>
 <script src="js/levels/the-wall.js"></script>
 <script src="js/levels/the-bend.js"></script>

@@ -1,6 +1,6 @@
 // Scripted walkthrough: a function of the helpers (see README.md) that returns the list of steps that worked.
 (h) => { const { g, W, K, p, B, dot, add, sub, len, unit, won, X, Y, Z, Wv, neg, note } = h;
-  const res = [], R = 7, c = Math.SQRT1_2;
+  const res = [], R = 11.5, c = Math.SQRT1_2;
   const pt = (u, hgt = 0) => add([0, 0, 0, 0], unit(u), R + hgt);
   const go = (u, v, d) => { const a = unit(u), t = unit(sub(v, add([0, 0, 0, 0], a, dot(v, a)))); return unit(add(add([0, 0, 0, 0], a, Math.cos(d / R)), t, Math.sin(d / R))); };
   const Q = [c, 0, c, 0], D = [0, c, 0, c], e1 = D, e2 = [0, c, 0, -c], e3 = [c, 0, -c, 0], u1 = Q;
@@ -24,7 +24,7 @@
   // 4. it rides a quarter turn round, through the flap, onto the dock
   res.push(B.wait(() => blockA.carry.on && blockA.carry.on.name === 'dock' && len(sub(blockA.c, pt(D, 0.41))) < 0.05, 1500)); note('docked');
   // 5. the teal plate: back to turning in x-y, which keeps the circle through z and w still
-  mode('ta'); note('teal');
+  mode('ta'); res.push(to(() => onPier(-1.75,0,-1.45), 0.16, 500)); note('teal');
   // 6. the second block has been riding round the planet: catch it
   res.push(to(() => blockB.c, 0.85, 1500)); E(); res.push(g.S.carrying === blockB); note('block B');
   // 7. to the station's foot, on the still circle under its edge; set the block down there
@@ -44,11 +44,14 @@
   const yc = go(D, [0, c, 0, -c], 1.0);
   turn(sub(pt(go(SD, Y, 2)), p.pos)); res.push(B.hold(['KeyW'], () => dot(sub(p.pos, pt(SD)), unit(sub(pt(go(SD, Y, 1)), pt(SD)))) > 0.25, 120));
   K.KeyW = true; K.Space = true; B.step(14); K.Space = false;
-  res.push(B.wait(() => p.grounded && p.ground === planet, 240) && Math.acos(dot(unit(p.pos), yc)) * R < 3.9); B.release(); note('in the yard');
+  res.push(B.wait(() => p.grounded && p.ground === planet, 240) && Math.acos(dot(unit(p.pos), yc)) * R < 3.9 + (R - 7) * Math.PI / 4); B.release(); note('in the yard');
   // 10. onto the block on the dock, and up onto the beacon's deck
   res.push(to(() => pt(go(D, u1, 0.95)), 0.12, 900)); turn(sub(pt(GD), p.pos)); B.step(10); turn(sub(pt(GD), p.pos));
-  K.KeyW = true; K.Space = true; B.step(10); K.Space = false; res.push(B.wait(() => p.grounded && p.ground === blockA, 120)); K.KeyW = false; B.step(10);
-  turn(sub(pt(GD), p.pos)); B.hold(['KeyW'], () => dot(sub(p.pos, pt(D)), u1) < -0.12, 60); K.KeyW = true; K.Space = true; B.step(14); K.Space = false; res.push(B.wait(() => p.grounded && p.ground.name === 'beacon deck', 120)); B.release(); note('on the beacon deck');
+  K.Space = true; B.step(10); K.Space = false;
+  res.push(B.follow(() => sub(blockA.c,p.pos), () => p.grounded && p.ground === blockA, 120));
+  B.release(); B.step(5);
+  turn(sub(pt(GD), p.pos)); K.Space = true; K.KeyW = true; B.step(14); K.Space = false;
+  res.push(B.wait(() => p.grounded && p.ground.name === 'beacon deck', 120)); B.release(); note('on the beacon deck');
   // 11. the beacon
   res.push(B.goto(W.goal, 0.4, 600));
   return res; }

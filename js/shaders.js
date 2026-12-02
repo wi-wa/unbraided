@@ -148,7 +148,7 @@ const Shaders = (function () {
     });
     const wells = W.wells.filter((w) => !w.body).slice(0, CAP.well);
     wells.forEach((w, i) => { put(LAY.WL + 2 * i, w.at); put(LAY.WL + 2 * i + 1, [Math.max(w.core, w.r0 * 0.5)]); });
-    const star = bodies.find((b) => b.look === W.LOOKS.sun) || null;
+    const star = bodies.find((b) => b.look === W.LOOKS.sun && b.gravity) || null;
 
     /* Which groups matter to which. A probe that sets out from a body in group G need only look
        at the groups near G (ambient occlusion: row 0 of `masks`) or at those that can stand between
@@ -224,16 +224,40 @@ const Shaders = (function () {
         first = false;
       }
       PT.forEach((e, i) => { const at = (LAY.PT + 7 * i) * 4; data.set(e.c, at); data.set(e.n, at + 4); data.set(e.map, at + 8); data[at + 24] = e.r; data[at + 25] = e.other; data[at + 26] = e.tint; });
+      for (const b of W.enemies) if (b.data) data[(LAY.SW + b.sw) * 4] = b.data.hunting ? 1 : 0;
       if (fd && fd.marks) data.set(fd.marks.subarray(0, cons.length * 4), LAY.MK * 4);
       if (fd && fd.sw) for (let i = 0; i < fd.sw.length && i < CAP.sw; i++) data[(LAY.SW + i) * 4] = fd.sw[i];
     }
     refresh(null);
 
     const glsl = [...new Set(bodies.map((b) => (b.S && b.S.glsl) || '').filter(Boolean))].join('\n');
+    const lenses = [];
+    if (T.zone === 2) {
+      for (const b of bodies) if (b.gravity || b.look === W.LOOKS.planet) lenses.push({
+        centre: () => b.c, radius: b.P[0], strength: b.gravity ? b.gravity.g0 : 7
+      });
+      for (const w of W.wells) if (!w.body) lenses.push({ centre: () => w.at, radius: w.core || 0.5*w.r0, strength: w.g0 });
+    }
+    const lensPos = new Float32Array(16), lensR = new Float32Array(4);
+    function placeLenses(eye) {
+      let proximity = 0;
+      for (const l of lenses) {
+        const d = V4.dist(eye,l.centre());
+        l.weight = l.strength * l.radius*l.radius / Math.max(d*d,0.01);
+        proximity = Math.max(proximity, Math.min(1,l.radius/Math.max(d-l.radius,0.1)));
+      }
+      lenses.sort((a,b) => b.weight-a.weight);
+      for (let i=0; i<Math.min(4,lenses.length); i++) {
+        lensPos.set(lenses[i].centre(),i*4); lensR[i] = lenses[i].radius;
+      }
+      return proximity;
+    }
     const shards = bodies.filter((b) => b.shard);
     return {
       data, width: TW, rows: LAY.ROWS, dynRows: LAY.DYN_ROWS, refresh, bodies, masks, groups: NG,
-      src: () => fragment({ glsl, custom }),
+      lensPos, lensR, placeLenses,
+      src: () => fragment({ glsl, custom, lensCount: Math.min(4,lenses.length),
+        signs: W.signs.length, enemies: W.enemies.length, exhibits: bodies.some(b => b.look === W.LOOKS.dice || b.look === W.LOOKS.argument) }),
       // per-level numbers the shader takes as uniforms
       count: [bGroups.length, oGroups.length, PT.length, dunes.length], wells: wells.length,
       worldC: B.centre, worldR: B.radius,
@@ -284,6 +308,8 @@ uniform vec4 uSkyP;            // fog density, stars 0..1, zone, 1 where there i
 uniform vec2 uGround;          // w of the land or cloud deck below, and of the lowest thing in the level
 uniform vec4 uStar;            // the level's own star (w < -1e8: none) ...
 uniform float uStarR;
+uniform vec4 uLensPos[4];
+uniform float uLensR[4];
 uniform vec4 uShard;           // ... and its shard (uShardOn 0: none or taken)
 uniform float uShardOn;
 
@@ -505,6 +531,16 @@ vec3 airColor(vec4 rd){
 }
 
 vec3 sky(vec4 rd, vec4 ro, out float glow){
+  // Map the observed ray back to the star field. Near the Einstein radius the
+  // source angle changes sign, giving two images on opposite sides of the limb.
+  for (int i=0; i<${opt.lensCount || 0}; i++) {
+    vec4 centre = uLensPos[i]-ro;
+    float along = dot(centre,rd), radius = uLensR[i];
+    if (along <= 0.) continue;
+    vec4 impact = centre - rd*along;
+    float b2 = dot(impact,impact);
+    rd = normalize(rd + impact * (1.10*radius*radius / (max(along,radius)*max(b2,.25*radius*radius))));
+  }
   float stars = uSkyP.y;
   int zone = int(uSkyP.z + 0.5);
   bool deep = uSkyP.w > 0.5;
@@ -744,6 +780,36 @@ vec3 bodyColor(vec4 m0, vec4 m1, vec4 P, vec4 m3, vec4 p, vec4 q, vec4 n, float 
   bool top = n.w > 0.5;
   vec3 g3 = m3.x > 0.5 ? p.xyz : q.xyz;
   vec3 c = base;
+#if ${opt.enemies ? 1 : 0}
+  if (look == 20) {
+    float tip = smoothstep(.29,.45,length(q));
+    glow = tip*(.5+.4*sin(3.*uTime));
+    return mix(base,colB,tip);
+  }
+  if (look == 21) {
+    float eye = smoothstep(.22,.17,length(q.xy));
+    glow = eye * dat(SW + int(m3.z + .5)).x;
+    return mix(base,mix(colB,vec3(.1,.05,.12),smoothstep(.11,.07,length(q.xy))),eye);
+  }
+#endif
+#if ${opt.exhibits ? 1 : 0}
+  if (look == 19) return 0.58 + 0.36*cos(2.0*q.y + vec3(0,2,4));
+  if (look == 18) {
+    int axis = 0;
+    for (int k=1;k<4;k++) if (abs(q[k]) > abs(q[axis])) axis=k;
+    float hue = float(axis)*1.57 + (q[axis]>0.0 ? 0.785 : 0.0);
+    return 0.58 + 0.38*cos(hue + vec3(0,2,4));
+  }
+#endif
+#if ${opt.signs ? 1 : 0}
+  if (look == 17) {
+    float edge = max(abs(q.x) - 0.555, abs(q.w) - 0.355);
+    float rules = min(abs(q.w), min(abs(q.w - 0.13), abs(q.w + 0.13)));
+    float ink = max(smoothstep(-0.008, 0.008, edge),
+      (1.0 - smoothstep(0.009, 0.02, rules)) * (1.0 - smoothstep(0.36, 0.38, abs(q.x))));
+    return mix(base, colB, ink);
+  }
+#endif
   if (look == 0) {                                   // dunes
     if (top) return sandColor(p, t);
     float s = p.w * 5.0 + 0.6 * sin(dot(p.xyz, vec3(1.1, 0.9, 1.3)));
@@ -1432,6 +1498,15 @@ void main(){
     bloom = max(bloom * (1.0 - smoothstep(R, R * 0.7, dm)), ringL * 0.8);
   }
 
+  for (int i=0; i<${opt.lensCount || 0}; i++) {
+    vec4 centre = uLensPos[i]-ro;
+    float t = dot(centre,rd), r = uLensR[i];
+    if (t <= 0. || (tHit >= 0. && tHit < t-.15*r)) continue;
+    float impact = length(centre-t*rd) / r;
+    float rim = exp(-85.*abs(impact-1.012));
+    col += rim*vec3(1.0,.82,.56);
+    bloom = max(bloom,rim);
+  }
   // the level's star: its light spills well past its edge
   if (uStar.w > -1e8) {
     vec4 oc = uStar - ro;
@@ -1440,6 +1515,22 @@ void main(){
       float dm = sqrt(max(dot(oc, oc) - b * b, 0.0));
       float hid = (tHit >= 0.0 && b - uStarR > tHit) ? 0.25 : 1.0;      // something stands in front of it
       float x = max(dm - uStarR, 0.0) / uStarR;
+      // Thin luminous dust sheet. Its far side appears again in two curved
+      // images around the limb. Grain turns differentially across its radius.
+      vec4 normal = vec4(.2,.31,.16,.915);
+      float denom = dot(rd,normal);
+      float td = dot(oc,normal)/(abs(denom)>.001 ? denom : .001);
+      vec4 discPos = (td*rd-oc)/uStarR;
+      float rho = length(discPos);
+      float direct = smoothstep(1.08,1.25,rho)*(1.-smoothstep(2.,2.55,rho));
+      if (td < 0. || (tHit >= 0. && td > tHit)) direct=0.;
+      vec4 limb = (rd*b-oc)/uStarR;
+      float latitude = dot(limb,normal);
+      float arc = exp(-20.*abs(length(limb)-1.10-.12*abs(latitude))) * smoothstep(.12,.72,abs(latitude))*hid;
+      float swirl = .75+.25*sin(21.*rho + 5.*atan(discPos.y+.001,discPos.x+.001)-uTime/max(.3,rho));
+      float dust = (direct*swirl + .85*arc)*(.86+.14*hash4(floor(limb*200.)));
+      col += vec3(1.15,.65,.27)*dust;
+      bloom = max(bloom,dust);
       float ang = atan(dot(oc, uCamU), dot(oc, uCamR));
       float rays = 0.75 + 0.25 * sin(ang * 9.0 + uTime * 0.35) * sin(ang * 4.0 - uTime * 0.22);
       float cor = (0.55 * exp(-x * 3.2) + 0.30 * exp(-x * 0.9) * rays) * hid;
@@ -1608,6 +1699,7 @@ uniform sampler2D uBloom;
 uniform vec2 uLow;
 uniform float uTime;
 uniform int uRings;           // width of a line, in pixels (1 to 3)
+uniform float uMass;
 uniform float uWarm;          // 0 space .. 1 meadow: how warm the light is graded
 
 float dz(vec4 a){ return (a.g * 255.0 * 256.0 + a.b * 255.0) / 65535.0; }
@@ -1665,14 +1757,14 @@ void main(){
   col = mix(col, mix(vec3(0.17, 0.11, 0.20), col * 0.30, 0.25), e);
 
   // bloom: screened on, so that it brightens without flattening
-  vec3 bl = texture(uBloom, uv).rgb * 1.5;
+  vec3 bl = texture(uBloom, uv).rgb * (1.5 + .35*uMass);
   col = 1.0 - (1.0 - col) * (1.0 - clamp(bl, 0.0, 1.0) * 0.80);
   col += bl * 0.10;
 
   // grade: a gentle S, cool shadows and warm lights, a touch more colour
   float lum = dot(col, vec3(0.30, 0.59, 0.11));
   col = mix(vec3(lum), col, 1.07);
-  col = mix(col, col * col * (3.0 - 2.0 * col), 0.22);
+  col = mix(col, col * col * (3.0 - 2.0 * col), 0.22 + .12*uMass);
   col *= mix(vec3(0.97, 0.98, 1.06), mix(vec3(1.0, 1.0, 1.02), vec3(1.05, 1.01, 0.95), uWarm), smoothstep(0.10, 0.80, lum));
   col = clamp(col, 0.0, 1.0);
   o = vec4(col, dot(col, vec3(0.299, 0.587, 0.114)));
@@ -1682,13 +1774,14 @@ void main(){
   const FINISH = `
 uniform float uTime;
 uniform float uDim;
+uniform float uMass;
 uniform vec2 uOut;
 vec3 finish(vec3 col){
   // fine grain (12 fps) and blotchy paper, both light
   float gt = floor(uTime * 12.0);
   float g = h21(gl_FragCoord.xy + gt * 17.13) - 0.5;
   float lum = dot(col, vec3(0.3, 0.6, 0.1));
-  col += g * mix(0.050, 0.022, lum);
+  col += g * (mix(0.050, 0.022, lum) + .038*uMass);
   col *= 0.975 + 0.05 * vnoise(gl_FragCoord.xy * 0.012 + 3.0);
   // vignette, damage flash, pause dim
   vec2 vc = gl_FragCoord.xy / uOut - 0.5;

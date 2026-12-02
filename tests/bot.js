@@ -141,7 +141,7 @@ module.exports = `
     let steps = [];
     try { const r = route(B.h); steps = Array.isArray(r) ? r : [r]; } catch (e) { B.log.push('THREW ' + e.message + ' ' + String(e.stack).split('\\n')[1]); }
     B.release();
-    return { lvl: i + 1, id: g.LEVELS[i].id, won: won(), time: +g.S.levelTime.toFixed(1), falls: g.S.falls, shard: g.World.shards.some((b) => b.shard.got),
+    return { lvl: i, id: g.LEVELS[i].id, won: won(), time: +g.S.levelTime.toFixed(1), falls: g.S.falls, shard: g.World.shards.some((b) => b.shard.got),
       steps: steps.map((s) => (s ? 1 : 0)).join(''), at: p.pos.map((v) => +v.toFixed(2)), U: p.U.map((v) => +v.toFixed(2)), F: p.F.map((v) => +v.toFixed(2)),
       grounded: p.grounded, on: p.ground ? p.ground.name : null, why: g.S.why, log: B.log };
   };

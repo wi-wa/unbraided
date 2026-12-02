@@ -194,7 +194,41 @@ const Hud = (function () {
     }
   }
 
+  let shownSign;
+  function updateSign() {
+    let nearest = 4.5, sign, offset;
+    for (const s of World.signs) {
+      const d = V4.sub(s.centre, cam.pos);
+      const dist = V4.len(d);
+      if (dist >= nearest || Math.abs(V4.dot(d, cam.A)) >= 0.3 || V4.dot(d, cam.L) <= 0) continue;
+      nearest = dist; sign = s; offset = d;
+    }
+    const card = $('sign-card');
+    card.classList.toggle('on', !!sign && S.mode === 'play');
+    if (!sign) return;
+    if (shownSign !== sign) {
+      card.firstElementChild.textContent = sign.title;
+      const body = card.lastElementChild;
+      body.replaceChildren();
+      sign.text.split(/(\[[^\]]+\])/g).forEach((part) => {
+        if (!part.startsWith('[')) { body.append(part); return; }
+        const key = document.createElement('kbd'); key.textContent = part.slice(1, -1); body.append(key);
+      });
+      shownSign = sign;
+    }
+    const scale = innerHeight * 0.59 / V4.dot(offset, cam.L);
+    const w = card.offsetWidth, h = card.offsetHeight;
+    const x = Math.max(8, Math.min(innerWidth - w - 8, innerWidth / 2 + scale * V4.dot(offset, cam.R) - w / 2));
+    let y = innerHeight / 2 - scale * (V4.dot(offset, cam.U) + 0.4) - h - 8;
+    y = Math.max(8, Math.min(innerHeight - h - 8, y));
+    const stats = $('stats').getBoundingClientRect(), compass = $('compass').getBoundingClientRect();
+    if (x < stats.right + 8) y = Math.max(y, stats.bottom + 8);
+    if (x + w > compass.left - 8) y = Math.min(y, compass.top - h - 8);
+    card.style.left = x + 'px'; card.style.top = y + 'px';
+  }
+
   function updateHud(dt) {
+    updateSign();
     const p = player;
     // the orientation readout is your heading. Where up is plain w it is a unit vector in
     // (x, y, z); in levels where up can change it gains a fourth number.
@@ -204,7 +238,7 @@ const Hud = (function () {
     setText(el.ow, 'ow', fmt(v[3]));
     const p1 = (x) => { const r = Math.round(x * 10) / 10; return (r < 0 ? '−' : ' ') + Math.abs(r).toFixed(1); };
     setText(el.pos, 'pos', `position (${p.pos.map(p1).join(',')} ) m`);
-    setText(el.lvlNum, 'lvlNum', `LEVEL ${S.level + 1}`);
+    setText(el.lvlNum, 'lvlNum', `LEVEL ${S.level}`);
     setText(el.lvlName, 'lvlName', World.level.name);
     setText(el.lvlTime, 'lvlTime', S.levelTime.toFixed(1));
     setText(el.lvlFalls, 'lvlFalls', String(S.falls));

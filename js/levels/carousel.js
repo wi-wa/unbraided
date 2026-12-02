@@ -30,6 +30,10 @@
     name: 'Carousel',
     hint: 'A wheel with one seat, which stays level wherever the wheel takes it. The sphere on the seat steers the wheel: take it (E) and push its marker (K L, J Ø, I M, W S) from one axis onto another, and the wheel turns a quarter in the plane of those two axes. Whatever lies in that plane swings round; whatever is square to it stays where it is. The sphere on the floor steers the same wheel from below. E also picks up the crate and sets it down.',
     lesson: 'A ring turns in a plane, and a plane is two axes. Lying in x and y the wheel was a carousel; standing in a plane with w it lifted you; holding z it carried you out of your slice to a ledge you could not see. Each push turned it a quarter between the axis the marker left and the one it reached, so the seat moved only when you pushed along its own line.',
+    signs: [{ at: [-2.8,-1.3,0], face: [0,1,0], title: 'Steering a wheel',
+      text: 'Take a control sphere with [E] and move its marker from one axis to another. Watch the seat as you do it. The wheel turns in the plane shared by those two directions.' }],
+    enemies: [{ kind: 'drifter', at: [0,1.1,0,HW], plane: [[1,0,0,0],[0,0,0,1]], radius: R+1.4 },
+      { kind: 'drifter', at: [1.15,0,0,HW+1.1], plane: [[0,1,0,0],[0,0,1,0]], radius: R }],
     start: { at: [-4.2, -0.3, 0] },
     goal: [7.8, 0, 0],
     pieces: [

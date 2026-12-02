@@ -40,7 +40,18 @@
   });
   addEventListener('keyup', (e) => { keys[codeOf(e)] = false; keys[e.code] = false; });
   addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
-  addEventListener('mousedown', (e) => { if (e.button === 0) Sfx.unlock(); });
+  // the mouse turns you once the picture has it: click to give it, Esc takes it back. The wheel looks up / down.
+  addEventListener('mousedown', (e) => {
+    if (e.button !== 0) return;
+    Sfx.unlock();
+    if (S.mode === 'play' && !document.pointerLockElement && !(e.target instanceof Element && e.target.closest('button, input, a'))) $('gl').requestPointerLock();
+  });
+  addEventListener('mousemove', (e) => { if (S.mode === 'play' && document.pointerLockElement) { Game.mouse.x += e.movementX; Game.mouse.y += e.movementY; } });
+  addEventListener('wheel', (e) => {
+    if (S.mode !== 'play') return;
+    e.preventDefault();
+    Game.mouse.wheel += e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1);
+  }, { passive: false });
   addEventListener('contextmenu', (e) => e.preventDefault());
   document.addEventListener('visibilitychange', () => { if (document.hidden && S.mode === 'play') setMode('pause'); });
 
@@ -76,6 +87,7 @@
     for (const card of ['title', 'pause', 'won']) $('card-' + card).classList.toggle('hidden', m !== card);
     $('hud').classList.toggle('hidden', m === 'title');
     if (m === 'play') Hud.sizeGlobe();
+    else if (document.pointerLockElement) document.exitPointerLock();
   }
 
   // ------------------------------------------------------------ levels
@@ -105,7 +117,7 @@
     if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
     setMode('play');
     Player.updateCamera();
-    Hud.banner(`LEVEL ${i + 1}`, World.level.name);
+    Hud.banner(`LEVEL ${i}`, World.level.name);
   }
 
   function respawn(why) {
@@ -122,7 +134,7 @@
       Object.assign(player, { pos: V4.madd(b.c, up, 0.05), F: S.check.F.slice(), R: S.check.R.slice(), A: S.check.A.slice(), U: S.check.U.slice(), groundN: S.check.U.slice(), stickN: S.check.U.slice() });
       Player.tidy(player);
     }
-    Hud.banner(why === 'star' ? 'into the star' : why === 'adrift' ? 'lost in space' : 'whoops', S.check ? 'back to the checkpoint' : 'back to the start');
+    Hud.banner(why === 'caught' ? 'caught' : why === 'star' ? 'into the star' : why === 'adrift' ? 'lost in space' : 'whoops', S.check ? 'back to the checkpoint' : 'back to the start');
     Sfx.fall();
   }
 
@@ -130,7 +142,7 @@
     done.add(World.level.id);
     saveDone();
     const last = S.level === LEVELS.length - 1;
-    $('won-name').textContent = `Level ${S.level + 1} · ${World.level.name}`;
+    $('won-name').textContent = `Level ${S.level} · ${World.level.name}`;
     $('won-time').textContent = S.levelTime.toFixed(1);
     $('won-falls').textContent = S.falls;
     $('won-lesson').textContent = World.level.lesson || '';
@@ -167,14 +179,14 @@
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'lvl' + (done.has(L.id) ? ' done' : '') + ' z' + L.zone;
-      const n = document.createElement('b'); n.textContent = i + 1;
+      const n = document.createElement('b'); n.textContent = i;
       const t = document.createElement('span'); t.textContent = L.name;
       b.append(n, t);
       if (L.shard) { const d = document.createElement('em'); d.textContent = shards.has(L.id) ? '◆' : '◇'; b.append(d); }
       b.addEventListener('click', () => { Sfx.unlock(); startLevel(i); });
       box.append(b);
     });
-    $('start-n').textContent = nextLevelIndex() + 1;
+    $('start-n').textContent = nextLevelIndex();
     const withShard = LEVELS.filter((L) => L.shard);
     $('shard-n').textContent = withShard.length ? `◆ ${withShard.filter((L) => shards.has(L.id)).length} of ${withShard.length} shards` : '';
   }
@@ -253,7 +265,7 @@
       b.shard.got = true; shards.add(World.level.id); saveShards();
       Sfx.unlock(); Hud.banner('a shard', 'found');
     }
-    World.update(S.time, S.levelTime, dt);
+    World.update(S.time, S.levelTime, dt, player);
     const hoop = S.carrying && S.carrying.hoop ? S.carrying : null, hoopWas = hoop && World.hoopSnap(player);
     const lost = Player.update(dt);
     if (lost) respawn(lost);

@@ -46,6 +46,10 @@ level((() => {
     name: 'Three Walls',
     hint: 'A wall with no way over and no way round, in three dimensions. Behind it stands a keep: a vault inside a vault inside a vault, each shut on every side you can see at once. E picks up a block and sets it down in front of you. A plate holds its gate open only while there is weight on it.',
     lesson: 'Each wall was a wall only in the slice you saw it in. The first one stopped 3 m away along z. Each vault was shut on every side a 3D room has, and open on one it has not. The closet was the end of an alley. And the block went where you could not: out by one hole, in by another, and then you took it back from the far side.',
+    signs: [{ at: [5.9,1.45,4.3], face: [0,-1,0], title: 'Drifters',
+      text: 'Follow the dotted track with your eyes. A drifter travels the whole loop at a steady pace. You have time to wait for it to pass, or cross its track somewhere else. Touch its spikes and you return to your checkpoint.' }, { at: [0.2,-1.35,0], face: [0,1,0], title: 'Where a wall ends',
+      text: 'A wall that blocks your slice need not go on for ever along the hidden direction. Turn with [J] or [Ø] to see how far it reaches.' }],
+    enemies: [{ kind: 'drifter', at: [6.8,0,0.3,0.9], plane: [[0,1,0,0],[0,0,1,0]], radius: 1.55, speed: 0.65 }],
     start: { at: [-1.5, 0, 0] },
     goal: [K, 0, 0, 0],                         // given with w: dropped from above, it would land on the c16 overhead
     pieces: [

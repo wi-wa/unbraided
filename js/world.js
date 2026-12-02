@@ -38,7 +38,7 @@ const World = (function () {
      10 space-station plating   11 rail (a ring you ride on its outer face)   12 star
      13 pressure plate   14 gate   15 block you can carry */
   const LOOKS = { sand: 0, stone: 1, wall: 2, mover: 3, meadow: 4, sticky: 5, planet: 6, console: 7, machine: 8, scenery: 9, metal: 10, rail: 11, sun: 12,
-    plate: 13, gate: 14, block: 15, shard: 16 };
+    plate: 13, gate: 14, block: 15, shard: 16, sign: 17, dice: 18, argument: 19, drifter: 20, hunter: 21 };
 
   // ------------------------------------------------------------------
   // Sky / setting. Levels climb: a meadow, then open sky, then space.
@@ -69,7 +69,7 @@ const World = (function () {
   // ------------------------------------------------------------------
   // Current level
   // ------------------------------------------------------------------
-  let level = null, theme = setting(0, 0), bodies = [], dyn = [], dynC = new Float32Array(0), dynM = new Float32Array(0);
+  let level = null, enemies = [], signs = [], theme = setting(0, 0), bodies = [], dyn = [], dynC = new Float32Array(0), dynM = new Float32Array(0);
   let trail = [];
   let gdown = [0, 0, 0, -1];          // which way things fall, in a level whose gravity is { type: 'dir' }
   let portals = [], wells = [], consoles = [], gravMode = 'down', gravG = 12.5;
@@ -141,6 +141,77 @@ const World = (function () {
     };
   }
 
+  // Nearest bead on a circular patrol. All the dots share one bounding box.
+  Shapes.add('patrol', {
+    br: P => P[0] + 0.06,
+    sd: (q, P) => {
+      const step = 2 * Math.PI / P[1], a = step * Math.round(Math.atan2(q[1], q[0]) / step);
+      return hyp(q[0]-P[0]*Math.cos(a), q[1]-P[0]*Math.sin(a), q[2], q[3]) - 0.055;
+    },
+    gl: P => `patrolDots(q,${Shapes.fmt.f(P[0])},${Shapes.fmt.f(2*Math.PI/P[1])})`,
+    glsl: 'float patrolDots(vec4 q,float r,float stepA){ float a=stepA*floor(atan(q.y,q.x+.000001)/stepA+.5); return length(q-vec4(r*cos(a),r*sin(a),0,0))-.055; }'
+  });
+  Shapes.add('urchin', {
+    br: () => 0.56,
+    sd: q => {
+      const r = V4.len(q), tip = max(...q.map(abs));
+      return min(r-0.31, (Math.sqrt(max(0,r*r-tip*tip)) + 0.4*tip - 0.22)/1.08);
+    },
+    gl: () => 'urchin(q)',
+    glsl: 'float urchin(vec4 q){float r=length(q),tip=max4(abs(q));return min(r-.31,(sqrt(max(0.,r*r-tip*tip))+.4*tip-.22)/1.08);}'
+  });
+
+  function enemyPieces(e, specs) {
+    if (e.kind === 'drifter') {
+      const frame = completeBasis(e.plane.map(V4.norm)), radius = e.radius, speed = min(e.speed || 0.9, 1.2);
+      specs.push({ name: 'patrol dots', shape: 'patrol', at: e.at, frame, P: [radius, Math.ceil(radius*12)],
+        col: 'rose', ghost: true, look: 'stone' });
+      specs.push({ name: 'drifter', shape: 'urchin', at: e.at, col: ['ink','coral'], look: 'drifter', ghost: true,
+        drive: (b, { t }) => {
+          const a = t*speed/radius + (e.phase || 0);
+          b.c = V4.madd(V4.madd(b.c0, frame[0], radius*Math.cos(a)), frame[1], radius*Math.sin(a));
+        } });
+    } else {
+      const n = [0,0,0,0]; n[e.axis] = 1;
+      const [, a, b, c] = completeBasis([n]);
+      specs.push({ name: 'hunter', shape: 'sphn', P: [0.43,0.075], at: e.at, frame: [a,b,c,n],
+        look: 'hunter', col: ['violet','coral'], ghost: true, data: { axis: e.axis, idle: 0 },
+        drive: (body, ctx) => moveHunter(body, ctx.dt) });
+    }
+  }
+
+  let quarry = null;
+  function moveHunter(b, dt) {
+    if (!dt || !quarry) return;
+    const k = b.data.axis, eye = V4.madd(quarry.pos, quarry.U, 0.8);
+    const hunt = abs(eye[k]-b.c0[k]) < 0.5 && V4.dist(eye,b.c) < 9;
+    b.data.hunting = hunt;
+    b.data.idle = hunt ? 0 : b.data.idle + dt;
+    if (!hunt && b.data.idle < 2) return;
+    const d = V4.sub(hunt ? eye : b.c0, b.c); d[k] = 0;
+    const l = V4.len(d);
+    if (l < 0.001) return;
+    let step = V4.scale(d, min(1, dt*(hunt ? 1.6 : 0.8)/l));
+    let next = V4.add(b.c,step);
+    if (sd(next) < 0.32) {
+      const n = grad(sd,next); n[k] = 0;
+      const nn = V4.dot(n,n);
+      if (nn > 0.001) step = V4.madd(step,n,-min(0,V4.dot(n,step))/nn);
+      next = V4.add(b.c,step);
+      if (sd(next) < min(0.32,sd(b.c))) return;
+    }
+    b.c = next;
+  }
+
+  function caught(p) {
+    for (const b of enemies) {
+      const d = V4.sub(b.c,p.pos);
+      if (b.name === 'hunter' && abs(V4.madd(p.pos,p.U,0.8)[b.data.axis]-b.c[b.data.axis]) >= 0.5) continue;
+      if (V4.len(V4.madd(d,p.U,-clamp(V4.dot(d,p.U),0.12,1.55))) < 0.53) return 'caught';
+    }
+    return '';
+  }
+
   /** Build the world from a level definition (see js/levels.js for the format).
       `index` and `count` place the level on the climb from meadow to space. */
   function load(def, index, count) {
@@ -168,6 +239,18 @@ const World = (function () {
     }
     for (const d of (def.solids || [])) specs.push(Object.assign({ shape: d.t, scenery: true }, d));
     for (const d of (def.bodies || [])) specs.push(d);
+    signs = [];
+    for (const sign of def.signs || []) {
+      const at = sign.at.concat(0).slice(0, 4), face = V4.norm(sign.face.concat(0));
+      const up = sign.up || UPW, centre = V4.madd(at, up, 1.4);
+      signs.push({ ...sign, centre });
+      const [, , depth, width] = completeBasis([face, up]);
+      const frame = Math.abs(face[1]) === 1 && up === UPW ? undefined : [width, face, depth, up];
+      specs.push({ shape: 'box', name: 'post', at: V4.madd(at, up, 0.5), frame,
+        P: [0.06, 0.06, 0.3, 0.5], col: 'slate', look: 'stone' });
+      specs.push({ shape: 'box', name: sign.title, at: centre, frame,
+        P: [0.6, 0.045, 0.3, 0.4], col: ['cream', 'ink'], look: 'sign' });
+    }
     const addPlate = (d) => {
       // a plate is a low disc (a 3-ball of floor, a few centimetres high) lying on the ground at `at`
       const up = V4.norm((d.up || UPW).concat(0).slice(0, 4)), r = d.r || 0.6, fr = completeBasis([up]);
@@ -187,7 +270,9 @@ const World = (function () {
       specs.push({ shape: d.key ? 'key' : 'tess', at: d.at.concat(0).slice(0, 4), P: [h, h, h, h], frame: d.frame, col: d.col, name: d.name || (d.key ? 'key' : 'block'), carry: true, up: d.up });
     }
 
+    for (const e of def.enemies || []) enemyPieces(e, specs);
     bodies = specs.map((s) => makeBody(s, zone));
+    enemies = bodies.filter(b => b.name === 'drifter' || b.name === 'hunter');
     bodies.forEach((b, i) => { b.index = i; b.phase = i * 1.7; });
     for (const b of bodies) if (b.ride) {
       b.ride.on = bodies.find((x) => x !== b && x.name === b.ride.name);
@@ -211,6 +296,7 @@ const World = (function () {
     gates = bodies.filter((b) => b.gate);
     blocks = bodies.filter((b) => b.carry);
     plates.forEach((b, k) => { b.sw = k; });
+    enemies.filter(b => b.data).forEach((b, k) => { b.sw = plates.length + k; });
     for (const b of gates) {
       b.gate.plates = b.gate.when.map((id) => {
         const pl = plates.find((x) => x.plate.id === id);
@@ -627,6 +713,8 @@ const World = (function () {
   }
   /** Put everything where it is at level time tl, without counting it as motion. */
   function resetMotion(tl) {
+    quarry = null;
+    for (const b of enemies) if (b.data) { b.c = b.c0.slice(); b.data.idle = 0; b.data.hunting = false; }
     trail = [];
     gdown = V4.norm(((level.gravity && level.gravity.down) || [0, 0, 0, -1]).slice());
     for (const c of consoles) c.last = nearAxis(c.marker || c.console.marker || [0, 0, 1, 0]);
@@ -636,7 +724,8 @@ const World = (function () {
     place(tl, tl, 0, false);
   }
   /** Advance to global time t / level time tl; dt is the step that got us here. */
-  function update(t, tl, dt) {
+  function update(t, tl, dt, player) {
+    quarry = player;
     trailConsoles();
     if (level.tick) level.tick({ t: tl === undefined ? t : tl, dt: dt || 0, World: api });
     place(tl === undefined ? t : tl, t, dt || 0, !!dt);
@@ -792,6 +881,9 @@ const World = (function () {
   const portalVec = (e, v) => M4.apply(e.map, v);
 
   const api = {
+    caught,
+    get enemies() { return enemies; },
+    get signs() { return signs; },
     DUNE, SHAPES, LOOKS, load, update, resetMotion, velAt, addShape: Shapes.add, fmt: Shapes.fmt, C,
     plate: (id) => { const b = plates.find((x) => x.plate.id === id); return b ? b.plate : null; },
     body: (name) => bodies.find((b) => b.name === name) || null,

@@ -27,6 +27,8 @@
     name: 'Fling',
     hint: 'Fall into a ring in the floor and you come out of its partner, the one framed in the same colour, as fast as you went in and pointed the way it faces. How far it throws you depends on how far you fell. The gold lift rises only with you and the block both on it. Some rings face a way you cannot see from where you stand: turn and look before you jump.',
     lesson: 'Speed is never lost in a portal, only turned. A long fall became a long throw east, the throw ended in a fall into the mint ring, and that fall became a throw along z while the speed you had eastward became height. The block rode along every time.',
+    signs: [{ at: [-1.65,0.94,0], face: [0,-1,0], title: 'Through a ring',
+      text: 'When you fall into a portal, you emerge from its partner moving just as fast. The matching frame tells you which ring to look for. The way that ring faces tells you which way you will fly.' }],
     start: { at: [-2.6, 0, 0] },
     goal: [14, 5.8, 25.0],
     checks: [[-2.6, 0, 0, 0], [12.2, 0, 0.3, -3.6], [14, 0, 7.2, 0]],

@@ -258,3 +258,8 @@ kbd {
   #levels .lvl { padding: 1px 8px; border-width: 2px; box-shadow: 2px 2px 0 var(--ink); font-size: 13px; }
   #levels .lvl b { width: 21px; height: 21px; line-height: 17px; }
 }
+
+#sign-card { position: absolute; width: min(460px, 65vw); box-sizing: border-box;
+  opacity: 0; transition: opacity 0.2s; pointer-events: none; line-height: 1.35; }
+#sign-card.on { opacity: 1; }
+#sign-card strong { display: block; margin-bottom: 4px; }

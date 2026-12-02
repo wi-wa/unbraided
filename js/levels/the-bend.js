@@ -41,6 +41,8 @@ level((() => {
     name: 'The Bend',
     hint: 'Where this road ends, two roads bend away out of your slice. Hold Ø or J as you walk to keep a bend under you, and let go part-way round to face a way that lies on no axis. E picks up the block and sets it down. The teal plate moves everything teal.',
     lesson: 'There are more directions than axes. The fork was two roads in one place, the ring round the tower was one road in two places, and the only way back onto it was a jump at 45 degrees, between x and z.',
+    signs: [{ at: [0,0.86,0], face: [0,-1,0], title: 'A road that bends',
+      text: 'This road bends out of your slice, into the hidden direction. Hold [Ø] or [J] as you walk and you turn with it, so it stays under you. Let go part-way round and you can face a way that lies on no axis.' }],
     start: { at: [-1.6, 0, 0] },
     goal: [C[0], 0, C[1], TOP],
     pieces: [

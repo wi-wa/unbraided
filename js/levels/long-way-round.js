@@ -44,6 +44,8 @@ level((() => {
     name: 'The Long Way Round',
     hint: 'The slot under the wall is too low for you, not for a block. An orange plate stays down for a few seconds after you step off it, and then lets go. Walls and gaps have a size along the hidden direction too.',
     lesson: 'Along the lanes you could see, the orange door was thirty metres from its plate; along z it was five. The long way round, a quarter turn into the hidden direction and back, was the short way. And the block went straight through a slot you had to walk round.',
+    signs: [{ at: [0.4,1.15,0], face: [0,-1,0], title: 'Timed plates',
+      text: 'Watch the orange plate when you step away. It holds its door open for a little while. You can use that time to move something else, and you can always come back and press it again.' }],
     start: { at: [-1.6, 0, 0] },
     goal: [4.4, 0, 5.0],
     shard: [29.8, 0, -3.6, 1.4],

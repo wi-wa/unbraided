@@ -25,5 +25,6 @@ const Game = (function () {
     cam: { pos: [0, 0, 0, 2], L: [1, 0, 0, 0], R: [0, 1, 0, 0], U: [0, 0, 0, 1], A: [0, 0, 1, 0] },
     keys,
     held: (c) => (keys[c] ? 1 : 0),
+    mouse: { x: 0, y: 0, wheel: 0 },  // pixels the mouse moved and the wheel scrolled since the last frame
   };
 })();

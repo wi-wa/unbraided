@@ -18,6 +18,7 @@
   // 1. the first wall: out along +z, past its end, back to z = 0
   res.push(x(1.6), z(4.4), x(6.3), z(0.3)); note('past the first wall');
   // 2. the keep: its front is a wall; a deck runs along -z and then along the keep's hidden side
+  res.push(B.wait(() => W.enemies[0].c[1] < -0.8, 1100));
   res.push(x(8.6), x(10.6), z(-7.45), x(KX), z(-5.5)); note('in the closet');
   // 3. the closet is the end of an alley: out at its +x end
   res.push(z(-4.85), face(Y), face(X), x(KX + 3.95)); note('out of the alley');

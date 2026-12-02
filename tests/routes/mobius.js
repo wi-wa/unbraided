@@ -28,7 +28,7 @@
   res.push(B.goto([-3.95, -0.6, 0.3, UND], 0.15), B.face(X, 0.995)); E(); res.push(!g.S.carrying && on('q')); note('pink ' + on('q'));
   B.step(60);
   // 9. the other rolled edge, in the hidden direction
-  res.push(B.goto([-2.2, 0, 0.45, UND], 0.2), B.face(Z, 0.995));
+  res.push(B.goto([-3.6, 0.35, 0.3, UND], 0.2), B.goto([-2.2, 0, 0.45, UND], 0.2), B.face(Z, 0.995));   // round the block, not over it
   res.push(B.hold(['KeyW'], () => dot(p.U, Wv) > 0.98 && p.pos[2] < 0.7, 600)); note('on top');
   // 10. into the cage
   res.push(B.goto([-2.85, -0.66, 0, TOP], 0.2), B.goto(W.goal, 0.4, 900));

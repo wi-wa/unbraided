@@ -2,9 +2,8 @@
 /* The order the levels are played in. A level's `zone` (in its own file) puts it in a
    column of the menu: 0 the meadow, 1 the sky, 2 space. Stubs are left out. */
 const ORDER = [
-  'dune-hop',
-  'around-the-corner',
-  'there-and-back',
+  'the-walk',
+  'the-meadow',
   'long-way-round',
   'the-wall',
   'the-bend',

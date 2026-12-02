@@ -1,5 +1,5 @@
 'use strict';
-// A planet fourteen metres across that turns, and carries you with it. In four dimensions a
+// A planet twenty-three metres across that turns, and carries you with it. In four dimensions a
 // ball can turn in two planes at once: here in the teal plane (x and y), the coral plane
 // (z and w), or both, as the three plates on the pier choose. A single turning leaves a whole
 // circle of ground still (a different circle for each plane); turning both ways at once
@@ -40,7 +40,7 @@
 // The shard hangs high over a deck at the far side of the planet, on the circle that the
 // coral turning keeps still.
 {
-  const R = 7, OM = 0.14, RAMP = 0.12;            // the planet; how fast it turns (rad/s); how quickly it changes
+  const R = 11.5, OM = 0.09, RAMP = 0.12;            // the planet; how fast it turns (rad/s); how quickly it changes
   const c = Math.SQRT1_2;
   const unit = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l); };
   const add = (a, b, s = 1) => a.map((x, i) => x + s * b[i]);
@@ -58,7 +58,7 @@
   const D = [0, c, 0, c];                         // the dock: where the double turning takes the pier, a quarter turn on
   const e1 = D, e2 = [0, c, 0, -c], e3 = [c, 0, -c, 0];   // at the pier: the way the double turning moves the ground, and across it
   const u1 = Q, u2 = e2;                          // at the dock: back toward the pier, and away from the station
-  const YC = go(D, u2, 1.0), RY = 4.0;            // the yard: its middle, a metre past the dock, and its radius
+  const YC = go(D, u2, 1.0), RY = 4.0 + (R - 7) * Math.PI / 4;            // the yard: its middle, a metre past the dock, and its radius
   // where the double turning's path from the pier crosses the yard wall: there is the flap
   const path = (th) => [c * Math.cos(th), c * Math.sin(th), c * Math.cos(th), c * Math.sin(th)];
   let lo = 0, hi = Math.PI / 2;
@@ -125,6 +125,8 @@
     hint: 'This planet turns, and you turn with it. The three plates on the pier choose how: in the teal plane, in the coral plane, or in both at once. Whatever rests on the ground rides along; whatever hangs above it keeps still, and a block the ground carries into something still is stopped by it. The beacon is in the walled yard. E picks up a block and sets it down; hold Space to jump high.',
     lesson: 'A turning ball in three dimensions keeps two poles still. Here one turning kept a whole circle of ground still, a different circle for each plane, and only there would a block wait under the station. Turning both ways at once kept nothing still at all, but it carried the block round a circle that neither turning alone would have taken.',
     gravity: { type: 'wells' },
+    signs: [{ at: pt([1,0.15,0.14,0]), face: [0,0,-1], up: [1,0,0,0], title: 'A turning world',
+      text: 'This planet turns, and carries you and anything standing on it round with it. In 4D a ball can turn in two planes at once, and a circle at right angles to the plane it turns in stays still. The coloured plates choose one plane or both.' }],
     start: { at: pt(X, 0.3), up: X, F: Y, R: Z },
     goal: pt(GD, 1.95), goalUp: GD,
     shard: pt(X.map((v) => -v), 3.65),
@@ -168,7 +170,7 @@
       { shape: 'sp-wall', at: pt(YC), P: [RY / R, R + 0.03, R + 2.6, 0.04, 0.8, R + 0.85, R], frame: frame(YC, add(FLAP, YC, -dot(FLAP, YC))), look: 'metal', col: 'cream', name: 'wall' },
       box(pt(D, 0.03), u1, [0.45, 0.45, 0.45, 0.03], 'mustard', { look: 'metal', name: 'dock' }),
       box(pt(GD, 1.7), u1, [0.5, 0.4, 0.4, 0.05], 'cream', { look: 'metal', name: 'beacon deck' }),
-      ...[[1.6, 0.6], [2.25, 1.2], [2.9, 1.75]].map(([d, h]) => box(pt(go(YC, T2, d), h - 0.05), T2, [0.3, 0.5, 0.5, 0.05], 'slate', { look: 'metal', name: 'step' })),
+      ...[[1.6, 0.6], [2.25, 1.2], [2.9, 1.75]].map(([d, h]) => box(pt(go(YC, T2, RY - 4 + d), h - 0.05), T2, [0.3, 0.5, 0.5, 0.05], 'slate', { look: 'metal', name: 'step' })),
       // the deck of the shard, over the point -x
       { shape: 'box', at: pt([-1, 0, 0, 0], 1.7), P: [0.7, 0.7, 0.7, 0.05], frame: [[0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1], [-1, 0, 0, 0]], look: 'metal', col: 'hull', name: 'deck' },
       // the planes of the two turnings, drawn far out, each with a bead that goes round while its turning is on

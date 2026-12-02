@@ -13,7 +13,7 @@ const { open, pick, picked, fail } = require('./harness');
       const ts = []; for (let k = 0; k < 24; k++) { g.sim(1 / 60, 2); const a = performance.now(); g.tick(0); g.Renderer.finish(); ts.push(performance.now() - a); }
       ts.sort((a, b) => a - b); return { first, med: ts[12], max: ts[23], bodies: g.World.bodies.length }; }, i);
     worst = Math.max(worst, r.med); sum += r.med; n++;
-    console.log(String(i + 1).padStart(2), ids[i].padEnd(18), 'frame', r.med.toFixed(1).padStart(6) + ' ms', '(max ' + r.max.toFixed(1) + ', first incl. compile ' + r.first.toFixed(0) + ')', 'bodies', r.bodies);
+    console.log(String(i).padStart(2), ids[i].padEnd(18), 'frame', r.med.toFixed(1).padStart(6) + ' ms', '(max ' + r.max.toFixed(1) + ', first incl. compile ' + r.first.toFixed(0) + ')', 'bodies', r.bodies);
   }
   console.log('mean', (sum / n).toFixed(1), 'ms | worst', worst.toFixed(1), 'ms |', errors().join(' ').slice(0, 600) || 'no errors');
   await browser.close();

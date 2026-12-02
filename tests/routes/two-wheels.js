@@ -20,28 +20,28 @@
     for (const v of [Z, Wv, X]) { S.marker = v.slice(); B.step(4); res.push(idle()); }
     note('A ' + A.mech.frame.slice(0, 2).map((f) => f.map((x) => Math.round(x)).join('')).join(' ') + ' B ' + Bn.mech.frame.slice(0, 2).map((f) => f.map((x) => Math.round(x)).join('')).join(' '));
     // 4: onto the outer ring and round to its short end on +x
-    res.push(B.goto([2.6, -11.85, 0, 0], 0.4, 600), B.wait(on('outer ring'), 120));
+    res.push(B.goto([2.6, -14.65, 0, 0], 0.4, 600), B.wait(on('outer ring'), 120));
     res.push(along(A, thOf(A, X), 0.35)); note('at the crossing');
     // 5-6: across onto the inner ring and round to its short end at +w, into the hut
     res.push(along(Bn, thOf(Bn, Wv) - 0.12, 0.4), on('inner ring')()); note('at the hut door');
-    res.push(B.goto([-0.1, 0.2, 0.2, 6.55], 0.3, 600)); note('in the hut');
+    res.push(B.goto([-0.1, 0.2, 0.2, 9.35], 0.3, 600)); note('in the hut');
     // 7: the block
     const blk = W.blocks[0];
     for (let i = 0; i < 300 && B.steer(unit(sub(blk.c, p.pos))) < 0.995; i++) B.step(); B.release();
     g.toggleEngage(); B.step(20); res.push(!!g.S.carrying); note('carrying');
     // 8: back to the crossing, across, round to the pad
-    res.push(B.goto([0.9, 0, 0, 6.6], 0.4, 600));
+    res.push(B.goto([0.9, 0, 0, 9.4], 0.4, 600));
     res.push(along(Bn, thOf(Bn, X), 0.35));
-    res.push(along(A, thOf(A, neg(Y)) - 0.3, 0.4), B.goto(pt(A, thOf(A, neg(Y)) - 0.25), 0.15, 300)); res.push(B.goto([0.9, -12.15, 0, 0], 0.35, 600), B.goto([-0.3, -12.15, -0.8, 0], 0.35, 600), on('pad')()); note('back on the pad');
+    res.push(along(A, thOf(A, neg(Y)) - 0.3, 0.4), B.goto(pt(A, thOf(A, neg(Y)) - 0.25), 0.15, 300)); res.push(B.goto([0.9, -14.95, 0, 0], 0.35, 600), B.goto([-0.3, -14.95, -0.8, 0], 0.35, 600), on('pad')()); note('back on the pad');
     // 9: x>z
     S.marker = Z.slice(); B.step(4); res.push(idle()); note('pushed x>z');
     // 10: round the outer ring to its short end on +z, then off the side onto the station
-    res.push(B.goto([0, -11.85, 2.6, 0], 0.4, 600), B.wait(on('outer ring'), 120));
+    res.push(B.goto([0, -14.65, 2.6, 0], 0.4, 600), B.wait(on('outer ring'), 120));
     res.push(along(A, thOf(A, Z) - 0.1, 0.4)); note('over the station');
     res.push(B.follow(() => X, () => !p.grounded, 200), B.wait(on('station'), 300)); note('on the station');
     // 11: the block on the plate
     const plate = W.plates.find((b) => b.plate.id === 'st');
-    res.push(B.goto(add(plate.c, unit(sub([0.6, -0.6, 6.5, 0.6], plate.c)), 1.0), 0.25, 600));
+    res.push(B.goto(add(plate.c, unit(sub([0.6, -0.6, 9.3, 0.6], plate.c)), 1.0), 0.25, 600));
     for (let i = 0; i < 300 && B.steer(unit(sub(plate.c, p.pos))) < 0.998; i++) B.step(); B.release();
     note('before put: me ' + p.pos.map((v) => v.toFixed(2)) + ' F ' + p.F.map((v) => v.toFixed(2)));
     g.toggleEngage(); B.step(60); res.push(!g.S.carrying && plate.plate.on); note('plate ' + plate.plate.on + ' block ' + W.blocks[0].c.map((v) => v.toFixed(2)) + ' carrying ' + !!g.S.carrying);

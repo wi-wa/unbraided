@@ -15,6 +15,8 @@
   // 4. onto the orange plate: the door opens
   res.push(B.goto([5.0, -0.5, 0, 0], 0.12)); B.face(neg(Y)); E();
   res.push(!g.S.carrying, W.plate('orange').on, B.wait(() => W.body('door').gate.k > 0.99, 120)); note('door open');
+  // Step along the hidden direction before crossing the guarded yard.
+  res.push(B.goto([5.0,-0.5,-0.72,0], 0.1));
   // 5. back through the door
   res.push(B.goto([4.7, 0, 0, 0], 0.12), B.goto([2.6, 0, 0, 0], 0.15)); note('through the door');
   // 6. the other block

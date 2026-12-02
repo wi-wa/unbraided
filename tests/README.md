@@ -7,8 +7,9 @@ These drive the real game in headless Chromium on the GPU.
     tests/run.sh menu.js                   the title card and level menu fit at 1280x720, 1366x768, 1920x1080
     tests/run.sh view.js <id> <name> ["<js>"] ["<name2>::<js>" ...]   a picture of what the player sees
     tests/run.sh perf.js [id,id]           milliseconds per frame, per level
+    tests/run.sh enemy.js                  touching an enemy sends you back to your checkpoint
 
-`check.js`, `play.js` and `menu.js` exit non-zero on failure (`npm test` runs all three).
+`check.js`, `play.js`, `menu.js` and `enemy.js` exit non-zero on failure (`npm test` runs all four).
 
 ## Setup
 

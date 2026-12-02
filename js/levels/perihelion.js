@@ -1,10 +1,10 @@
 'use strict';
-// Four ellipses round a star, one inside the next: ring k reaches 16.5, 13.3, 10.3, 7.5 m along its long axis and
-// 13.3, 10.3, 7.5, 4.9 m along its short one, so each ring's short ends are level with the next one's long ends.
+// Four ellipses round a star, one inside the next: ring k reaches 22, 18, 14.3, 11.5 m along its long axis and
+// 18, 14.3, 11.5, 7.2 m along its short one, so each ring's short ends are level with the next one's long ends.
 // Two rings meet only on an axis both planes have: level there if they reach the same distance (walk across),
 // otherwise one passes over the other (you can only drop). Nothing climbs. Three spheres, each holding two rings:
 // p (rings 1 and 2) on the pad at -y, where ring 1's long end comes through; q (rings 2 and 3) in the upper room of
-// the tower on +x, at 10.3 m, open along z; r (rings 3 and 4) in the lower room, at 7.5 m, open along w. You walk
+// the tower on +x, at 14.3 m, open along z; r (rings 3 and 4) in the lower room, at 11.5 m, open along w. You walk
 // into a room only off a ring END at its height, running its way. The beacon hangs where ring 4's short end passes
 // +z. Every marker starts on x. Start: ring 1 Y·x, 2 X·z, 3 X·z, 4 X·y (long axis in capitals).
 // Shortest solution: six pushes (J_peri.js, with falls and checkpoints allowed); no other order is as short.
@@ -67,7 +67,7 @@
   const stream = (v) => (q, b) => { const tx = -q[1] / (b.P[1] * b.P[1]), ty = q[0] / (b.P[0] * b.P[0]), l = Math.hypot(tx, ty) || 1; return [v * tx / l, v * ty / l, 0, 0]; };
   const X = [1, 0, 0, 0], Y = [0, 1, 0, 0], Z = [0, 0, 1, 0], Wd = [0, 0, 0, 1];
   // the pad's rails: a frame across each face, and a door in it that sinks while ring 1 runs through it that way
-  const PAD = 16.63, rail = (k, s) => {
+  const PAD = 22.13, rail = (k, s) => {
     const at = [0, -PAD - 0.35, 0, 0], P = [1.3, 0.35, 1.3, 1.3, 0.85, 1, 0.85, 0.85]; at[k] = s * 1.32; P[k] = 0.04; P[4 + k] = 1;
     return { shape: 'jframe', at, P, look: 'metal', col: 'hull', name: 'rail' };
   }, door = (k, s) => {
@@ -78,8 +78,8 @@
       b.c = b.c0.slice(); b.c[1] += 1.1 * b.k; } };
   };
   // the tower on +x: floors 0.05 m above the ring that docks there, so a ring turning underneath never carries you
-  const RF = 7.65, QF = 10.45, wall = (r0, h, k, s) => { const at = [r0 + h, 0, 0, 0], P = [h, 1.4, 1.4, 1.4]; at[k] = s * 1.35; P[k] = 0.05; return { shape: 'box', at, P, look: 'metal', col: 'mustard', name: 'tower' }; };
-  const ring = (n, a, b, plane, cons, v, col) => ({ shape: 'ering', at: [0, 0, 0, 0], P: [a, b, 0.8, 0.8, 0.1], mech: { link: true, console: cons, spin: 0, slew: 0.6, plane }, flow: stream(v), look: 'rail', col, name: n });
+  const RF = 11.65, QF = 14.45, wall = (r0, h, k, s) => { const at = [r0 + h, 0, 0, 0], P = [h, 1.4, 1.4, 1.4]; at[k] = s * 1.35; P[k] = 0.05; return { shape: 'box', at, P, look: 'metal', col: 'mustard', name: 'tower' }; };
+  const ring = (n, a, b, plane, cons, v, col, look = 'rail') => ({ shape: 'ering', at: [0, 0, 0, 0], P: [a, b, 0.8, 0.8, 0.08 + 0.005 * (a - 11.5)], mech: { link: true, console: cons, spin: 0, slew: 0.6, plane }, flow: stream(v), look, col, name: n });
   level({
     id: 'perihelion', zone: 2,
     name: 'Perihelion',
@@ -87,16 +87,16 @@
     lesson: 'A ring\'s ends are where it docks and where it crosses its neighbours, and a quarter turn in its own plane swaps them. Each room let you turn the rings around you, and the last sphere went round a triangle so that ring 3 came back to the room while ring 4 turned its short end to the beacon.',
     gravity: { type: 'wells' },
     start: { at: [-0.4, -PAD, -1.0, 0], up: [0, -1, 0, 0], F: [1, 0, 0, 0], pitch: -0.6 },
-    goal: [0, 0, 5.0, 0], goalUp: Z,
+    goal: [0, 0, 7.3, 0], goalUp: Z,
     // the beacon hangs in space where ring 4's short end passes; the engine drops a goal onto whatever is under it
     // (here the star), so put it back
-    reset: (ctx) => { const g = ctx.World.goal; g[0] = 0; g[1] = 0; g[2] = 5.0; g[3] = 0; },
+    reset: (ctx) => { const g = ctx.World.goal; g[0] = 0; g[1] = 0; g[2] = 7.3; g[3] = 0; },
     bodies: [
-      { shape: 'glome', at: [0, 0, 0, 0], P: [2.0], gravity: { g0: 12, r0: 16, soi: 30, core: 3.0 }, look: 'sun', name: 'star' },
-      ring('ring 1', 16.5, 13.3, [Y, X], ['p'], 0.22, ['steel', 'hull']),
-      ring('ring 2', 13.3, 10.3, [X, Z], ['p', 'q'], -0.2, ['teal', 'navy']),
-      ring('ring 3', 10.3, 7.5, [X, Z], ['q', 'r'], 0.18, ['mustard', 'hull']),
-      ring('ring 4', 7.5, 4.9, [X, Y], ['r'], -0.16, ['coral', 'hull']),
+      { shape: 'glome', at: [0, 0, 0, 0], P: [5], gravity: { g0: 12, r0: 22, soi: 36, core: 5.25 }, look: 'sun', name: 'star' },
+      ring('ring 1', 22, 18, [Y, X], ['p'], 0.22, ['steel', 'hull']),
+      ring('ring 2', 18, 14.3, [X, Z], ['p', 'q'], -0.2, ['teal', 'navy'], 'metal'),
+      ring('ring 3', 14.3, 11.5, [X, Z], ['q', 'r'], 0.18, ['mustard', 'hull']),
+      ring('ring 4', 11.5, 7.2, [X, Y], ['r'], -0.16, ['coral', 'hull'], 'machine'),
       // the pad, its rails and doors, and sphere p
       { shape: 'box', at: [0, -PAD + 0.1, 0, 0], P: [1.3, 0.1, 1.3, 1.3], look: 'metal', col: 'hull', name: 'pad' },
       ...[0, 2, 3].flatMap((k) => [rail(k, 1), rail(k, -1), door(k, 1), door(k, -1)]),
@@ -114,14 +114,14 @@
       { shape: 'glome', at: [QF + 1.1, 0, -0.45, 0], P: [0.35], console: { id: 'q', marker: X, snap: true, reach: 0.8 }, solid: false, name: 'sphere q' },
     ],
     checks: [{ at: [QF, 0, 0.45, 0], up: X }, { at: [RF, 0, 0, 0.45], up: X }],
-    shard: [0, -5.85, 0, 0],
+    shard: [0, -8.15, 0, 0],
     solids: [
       // the station round the beacon: hoops inside hoops, nothing to stand on
-      { t: 'ring', at: [0, 0, 5.0, 0], P: [1.6, 0.04, 0.05, 0.05], spin: [[0, 1, 0.3]], col: ['steel', 'hull'] },
-      { t: 'ring', at: [0, 0, 5.0, 0], P: [1.1, 0.04, 0.05, 0.05], rot: [[1, 3, Math.PI / 2]], spin: [[0, 3, -0.4]], col: ['mustard', 'hull'] },
-      { t: 'c5', at: [0, 0, 6.6, 0], P: [0.3], spin: [[0, 1, 0.5], [2, 3, 0.4]], col: ['glow', 'cream'] },
+      { t: 'ring', at: [0, 0, 7.3, 0], P: [1.6, 0.04, 0.05, 0.05], spin: [[0, 1, 0.3]], col: ['steel', 'hull'] },
+      { t: 'ring', at: [0, 0, 7.3, 0], P: [1.1, 0.04, 0.05, 0.05], rot: [[1, 3, Math.PI / 2]], spin: [[0, 3, -0.4]], col: ['mustard', 'hull'] },
+      { t: 'c5', at: [0, 0, 8.9, 0], P: [0.3], spin: [[0, 1, 0.5], [2, 3, 0.4]], col: ['glow', 'cream'] },
       { t: 'c16', at: [-12, 9, 12, 9], P: [1.0], spin: [[0, 3, 0.4], [1, 2, 0.3]], col: ['violet', 'pink'] },
-      { t: 'ring', at: [0, 0, 0, 0], P: [19.5, 0.04, 0.04, 0.04], rot: [[0, 3, 0.5]], spin: [[0, 1, 0.04]], col: ['steel', 'hull'] },
+      { t: 'ring', at: [0, 0, 0, 0], P: [25.5, 0.04, 0.04, 0.04], rot: [[0, 3, 0.5]], spin: [[0, 1, 0.04]], col: ['steel', 'hull'] },
     ],
   });
 }

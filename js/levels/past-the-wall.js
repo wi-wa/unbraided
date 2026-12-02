@@ -61,6 +61,9 @@ level((() => {
     name: 'Past the Wall',
     hint: 'A wall with no end in sight, and a ferry that comes and goes out of the hidden direction. E picks up a block and sets it down, on the ground or on the ferry. A plate works everything of its colour, for as long as something weighs it down.',
     lesson: 'The ferry was going round the wall all along, 8 m away along z, where your slice never showed it, and a block rode it as well without you as with you. Once a block held the door, the long way round was only for the ferry.',
+    signs: [{ at: [-0.4,-1.7,0], face: [0,1,0], title: 'Hunters',
+      text: 'That eye lives in a single slice. When you enter its slice it begins to follow you. Turn toward the hidden direction and step aside. It cannot follow you there, and it drifts home when you stay away.' }],
+    enemies: [{ kind: 'hunter', at: [6.6,-1.75,0.52,0.85], axis: 2 }],
     start: { at: [-1.5, 0, 0] },
     goal: [8.8, 0, 0, 0],
     pieces: [

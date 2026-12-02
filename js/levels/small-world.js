@@ -1,5 +1,5 @@
 'use strict';
-// A planet eight metres across. Down is toward its middle wherever you stand, and its
+// A planet thirteen metres across. Down is toward its middle wherever you stand, and its
 // surface has three directions to walk in: it is a 3-sphere, round every way. One moon goes
 // round it in the plane of x and z; a second hangs still beyond that, with the beacon caged
 // on its far side. The cage is open only while the mint plate is held down, and the mint
@@ -41,8 +41,8 @@
 // The shard hangs over the moon's own w pole: a quarter of the way round the moon, in a
 // direction the walk from its near side to its far side never takes.
 {
-  const R = 4, RM = 1.5, RHO = 10.5, RF = 2.0, XF = 17.2;      // planet, moon, its orbit, the far moon and where that hangs
-  const OM = 0.15, KM = 0.35, U0 = 0.5;                         // the moon goes slowly over the hill (-x) and under the far moon (+x)
+  const R = 6.5, RM = 2.5, RHO = 14.6, RF = 3.3, XF = 23.6;      // planet, moon, its orbit, the far moon and where that hangs
+  const OM = 0.108, KM = 0.35, U0 = 0.5;                         // the moon goes slowly over the hill (-x) and under the far moon (+x)
   const phi = (t) => { const u = U0 + OM * t; return u - KM * Math.sin(2 * u); };
   const unit = (v) => { const l = Math.hypot(...v); return v.map((c) => c / l); };
   const on = (d, h = 0) => unit(d).map((c) => c * (R + h));     // the point h above the ground in the direction d
@@ -99,6 +99,10 @@
     hint: 'Down is toward the middle of whatever you are nearest: this little planet, or a moon. The beacon is caged on the far moon, the one that keeps still. The cage is open while the mint plate is held down, and that plate is on the moon that goes round. The pink plate works the pink gate in the wall. You are fenced in, as far as you can see. E picks up the block and sets it down; hold Space to jump high.',
     lesson: 'The rails were a ring, and a ring cannot fence in ground that has three directions: you walked past it through z. The wall was a whole sphere, and that can; but a planet is round, and the road that left the gate came back to its other side. The moon came within a jump over one hill only. And what you set down on it stayed, because down, there, is the moon.',
     gravity: { type: 'wells' },
+    signs: [{ at: [R-0.2,1.05,0,0.65], face: [0,-1,0], up: [1,0,0,0], title: 'Local gravity',
+      text: 'Your feet point toward the centre of the body pulling you. As you walk around a moon, look at where the horizon goes. When you leave its surface, gravity still bends your flight.' }],
+    enemies: [{ kind: 'drifter', at: [0,0,0,0], plane: [[0,1,0,0],[0,0,1,0]], radius: R+0.6 },
+      { kind: 'drifter', at: [0,0,0,0], plane: [[0,1,0,0],[0,0,0.8,0.6]], radius: R+0.6, phase: 2.2 }],
     start: { at: [R + 0.6, 0, 0, 0], up: [1, 0, 0, 0], F: [0, 0, 0, 1] },
     goal: [XF + RF + 0.6, 0, 0, 0],
     shard: [MC[0], 0, MC[2], RM + 0.95],
@@ -118,14 +122,14 @@
       if (s && m && !s.shard.got) s.c = [m.c[0], 0, m.c[2], RM + 0.95];
     },
     bodies: [
-      { shape: 'glome', at: [0, 0, 0, 0], P: [R], gravity: { g0: 12.5, r0: 4.3, soi: 14.5 }, col: ['moss', 'sky'], name: 'planet' },
-      { shape: 'glome', at: MC, P: [RM], gravity: { g0: 10, r0: 2.5, soi: 4.2 }, col: ['rock', 'slate'], name: 'moon', data: { rate: 0 },
+      { shape: 'glome', at: [0, 0, 0, 0], P: [R], gravity: { g0: 12.5, r0: 6.8, soi: 18 }, col: ['moss', 'sky'], name: 'planet' },
+      { shape: 'glome', at: MC, P: [RM], gravity: { g0: 10, r0: 3.5, soi: 5.2 }, col: ['rock', 'slate'], name: 'moon', data: { rate: 0 },
         // it keeps one face to the planet; its centre is moved in place, so that its pull goes with it
         drive: (b, ctx) => { const f = phi(ctx.t); b.c[0] = RHO * Math.cos(f); b.c[1] = 0; b.c[2] = RHO * Math.sin(f); b.c[3] = 0; b.R = M4.rot(0, 2, f);
           b.data.rate = OM * (1 - 2 * KM * Math.cos(2 * (U0 + OM * ctx.t))); },
         // (your feet are carried at the speed of the ground under them, not of a point at ankle height)
         flow: (q, b) => { const l = Math.hypot(q[0], q[1], q[2], q[3]) || 1, k = -b.data.rate * (l - RM) / l; return [-q[2] * k, 0, q[0] * k, 0]; } },
-      { shape: 'glome', at: [XF, 0, 0, 0], P: [RF], gravity: { g0: 10, r0: 3.6, soi: 6.2 }, col: ['coral', 'cream'], name: 'far moon' },
+      { shape: 'glome', at: [XF, 0, 0, 0], P: [RF], gravity: { g0: 10, r0: 4.9, soi: 7.5 }, col: ['coral', 'cream'], name: 'far moon' },
       // the wall: a great sphere of the planet's surface, with a gate at the +w pole and an open doorway at the -w pole
       fence([0, 0, 0, 0], [Math.PI / 2, R - 0.1, R + 2.8, 0.22, 0.85, 1.0], { col: 'slate', name: 'wall' }),
       box([0, 0, 0, R + 1.25], [0.24, 1.0, 1.0, 1.45], 'pink', { gate: { when: 'a', by: [0, 0, 0, -3.0], time: 0.5 }, name: 'gate' }),
@@ -135,9 +139,9 @@
       // the fence you start inside: rails along a circle, not a sphere
       fence([0, 0, 0, 0], [0.75, R + 0.05, R + 2.85, 0.05, 0, 0, 0.14, 0.4], { col: 'steel', name: 'ring fence' }),
       // the hill under the moon's path, the one place high enough to jump from, with a pad and a mast on top
-      { shape: 'glome', at: [-2.3, 0, 0, 0], P: [3.2], look: 'planet', col: ['rock', 'sand'], name: 'hill' },
-      box([-5.52, 0, 0, 0], [0.04, 0.6, 0.6, 0.6], 'hull', { name: 'pad' }),
-      box([-6.3, 0.56, 0, -0.56], [0.8, 0.03, 0.03, 0.03], 'cream'), box([-7.15, 0.56, 0, -0.56], [0.08, 0.08, 0.08, 0.08], 'glow'),
+      { shape: 'glome', at: [-2.35, 0, 0, 0], P: [6.25], look: 'planet', col: ['rock', 'sand'], name: 'hill' },
+      box([-8.62, 0, 0, 0], [0.04, 0.6, 0.6, 0.6], 'hull', { name: 'pad' }),
+      box([-9.4, 0.56, 0, -0.56], [0.8, 0.03, 0.03, 0.03], 'cream'), box([-10.25, 0.56, 0, -0.56], [0.08, 0.08, 0.08, 0.08], 'glow'),
       // the moon's path, drawn in light (nothing to bump into)
       { shape: 'ring', at: [0, 0, 0, 0], P: [RHO, 0.035, 0.035, 0.035], frame: [[1, 0, 0, 0], [0, 0, 1, 0], [0, 1, 0, 0], [0, 0, 0, 1]], look: 'rail', ghost: true, name: 'orbit' },
       // the cage on the far side of the far moon: rails all round, a roof of rails over them, and a gate
