@@ -18,34 +18,52 @@ module.exports = `
   B.wait = (pred, max = 2400) => { B.release(); for (let i = 0; i < max && playing() && !pred(); i++) B.step(); return !!pred(); };
   B.hold = (keys, pred, max = 1200) => { B.release(); for (let i = 0; i < max && playing() && !pred(); i++) { for (const k of keys) K[k] = true; B.step(); } B.release(); return !!pred(); };
 
-  // turn (K/L or J/Ø, whichever rotates forward toward T) until facing T exactly. Flat ground only.
+  // turn (K/L or J/Ø, whichever rotates forward toward T) until close, then let go: the turn settles onto T exactly.
+  // Flat ground only.
   B.face = (T, tol = 0.999999) => {
     B.release();
     for (let guard = 0; guard < 4 && dot(p.F, T) < tol; guard++) {
       const r = dot(p.R, T), a = dot(p.A, T);
       const key = Math.abs(r) >= Math.abs(a) ? (r >= 0 ? 'KeyL' : 'KeyK') : (a > 0 ? 'Semicolon' : 'KeyJ');
+      const side = key === 'KeyL' || key === 'KeyK' ? 'R' : 'A';
+      const back = { KeyL: 'KeyK', KeyK: 'KeyL', Semicolon: 'KeyJ', KeyJ: 'Semicolon' }[key];
+      // already nearly facing it: a short turn does not settle, so swing away first and come back
+      if (dot(p.F, T) > 0.96) { K[back] = true; for (let i = 0; i < 60 && dot(p.F, T) > 0.96; i++) B.step(); K[back] = false; B.step(); }
       K[key] = true;
       let best = dot(p.F, T);
-      for (let i = 0; i < 400 && dot(p.F, T) < tol; i++) {
+      for (let i = 0; i < 400; i++) {
         B.step(); const d = dot(p.F, T);
-        if (d < best - 1e-9 && Math.abs(dot(p[key === 'KeyL' || key === 'KeyK' ? 'R' : 'A'], T)) < 0.02) break;
+        if (d > 0.998) break;                                                  // inside the settling window
+        if (d < best - 1e-9 && Math.abs(dot(p[side], T)) < 0.02) break;        // passed it (T is not in this plane)
         best = Math.max(best, d);
       }
       K[key] = false;
+      B.step(20);
     }
     B.step(2);
     return dot(p.F, T) >= tol;
   };
+  // let go, let any settling onto an axis finish, then tap (one frame at a time: a tap never settles) until facing d (or dirFn())
+  B.trim = (d, max = 120) => {
+    B.release(); B.step();
+    for (let i = 0; i < 12 && [p.turn1, p.turn2, p.turn3].some((s) => s.snap); i++) B.step();
+    for (let i = 0; i < max && playing(); i++) {
+      B.steer(typeof d === 'function' ? d() : d);
+      if (!K.KeyK && !K.KeyL && !K.KeyJ && !K.Semicolon) break;
+      B.step(); B.release(); B.step();
+    }
+    B.release(); return true;
+  };
   // press whichever turning keys swing forward toward d (within the ground you stand on); returns how well aligned
-  B.steer = (d, slack = 0.035) => {
+  B.steer = (d) => {
     const t = sub(d, add([0, 0, 0, 0], p.U, dot(d, p.U))), l = len(t);
     K.KeyK = K.KeyL = K.KeyJ = K.Semicolon = false;
     if (l < 1e-6) return 1;
     const f = dot(p.F, t) / l, r = dot(p.R, t) / l, a = dot(p.A, t) / l;
-    if (Math.acos(Math.max(-1, Math.min(1, f))) > slack) {
-      if (Math.abs(r) > 0.02 || (f < 0 && Math.abs(a) <= 0.02)) K[r >= 0 ? 'KeyL' : 'KeyK'] = true;
-      if (Math.abs(a) > 0.02) K[a > 0 ? 'Semicolon' : 'KeyJ'] = true;
-    }
+    // each plane on its own, to within one frame of turning (turns no longer click onto axes while held)
+    const tol = 0.012;
+    if (Math.abs(r) > tol || (f < 0 && Math.abs(a) <= tol)) K[r >= 0 ? 'KeyL' : 'KeyK'] = true;
+    if (Math.abs(a) > tol) K[a > 0 ? 'Semicolon' : 'KeyJ'] = true;
     return f;
   };
   // how far below a point the floor is (Infinity if more than max away)
@@ -70,7 +88,10 @@ module.exports = `
       K.Space = hold > 0; hold--;
       B.step();
     }
-    B.release(); return !!pred();
+    B.release();
+    const ok = !!pred();
+    if (playing() && [p.turn1, p.turn2, p.turn3].some((s) => s.dir || s.snap)) { B.step(); if ([p.turn1, p.turn2, p.turn3].some((s) => s.snap)) B.trim(dirFn); }
+    return ok;
   };
   // walk forward, jumping where the floor ahead ends or steps up, until pred()
   B.advance = (pred, max = 1500) => {
@@ -86,13 +107,14 @@ module.exports = `
     }
     B.release(); return !!pred();
   };
-  // at a control sphere: take it, push its marker onto T with whichever keys move it that way, let go
+  // at a control sphere: take it, push its marker toward T with whichever keys move it that way, let it settle on T, let go
   B.aim = (T, max = 900) => {
     if (!g.S.engaged) g.toggleEngage();
     if (!g.S.engaged) return false;
     const m = () => g.S.engaged.marker;
     for (let i = 0; i < max && g.S.engaged && dot(m(), T) < 0.999999; i++) {
       B.release();
+      if (dot(m(), T) > 0.998) { B.step(20); break; }                         // let go near it: the marker settles onto it
       const want = sub(T, add([0, 0, 0, 0], m(), dot(T, m())));
       let best = null, bv = 0.01;
       for (const [ax, plus, minus] of [[p.R, 'KeyL', 'KeyK'], [p.A, 'Semicolon', 'KeyJ'], [p.U, 'KeyI', 'KeyM'], [p.F, 'KeyW', 'KeyS']]) {

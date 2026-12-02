@@ -26,8 +26,9 @@
   // 5. block on the teal plate
   res.push(B.follow(line(neg(X), 2, -6.6), () => p.pos[0] < 15.0, 600)); E();
   res.push(!g.S.carrying, W.plate('teal').on, B.wait(() => W.body('bridge').gate.k > 0.99, 200)); note('teal down');
-  // 6. back along the south road and round its two bends to the fork
-  res.push(B.follow(line(neg(X), 2, -6.6), () => p.pos[0] < 7.6, 900),
+  // 6. step round the block (D), back along the south road and round its two bends to the fork
+  res.push(B.hold(['KeyD'], () => p.pos[1] > 0.55, 120),
+    B.follow(() => add(add(neg(X), Z, -0.8 * (p.pos[2] + 6.6)), Y, -0.8 * (p.pos[1] - (p.pos[0] > 13.0 ? 0.58 : 0))), () => p.pos[0] < 7.6, 900),
     B.follow(ring([7.6, 0, -3.3, 0], X, Z, 3.3, -1), () => p.pos[2] > -3.3, 900),
     B.follow(ring([1, 0, -3.3, 0], X, Z, 3.3, 1), () => p.pos[0] < 0.6, 900)); note('back at the fork');
   // 7. the north road again

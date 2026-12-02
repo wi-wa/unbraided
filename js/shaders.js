@@ -1625,6 +1625,10 @@ void main(){
 
   vec3 col = texture(uCol, uv).rgb;
 
+  // rotoscope: the light falls part of the way into soft-edged bands of flat paint
+  float pl = dot(col, vec3(0.30, 0.59, 0.11)), pb = pl * 7.0;
+  col *= mix(1.0, (floor(pb) + smoothstep(0.30, 0.70, fract(pb))) / 7.0 / max(pl, 1e-3), 0.30);
+
   // Ink, from where id, depth or facing jumps. A line is drawn on the far side of an edge,
   // so a thin thing keeps every pixel it has, and thins out with distance; round a sliver it
   // is drawn paler, or the sliver would be all ink.
@@ -1656,8 +1660,8 @@ void main(){
     }
   }
   float dist = exp2(zNear * 5.93074) - 1.0;                       // metres (see the scene shader)
-  float w = mix(0.90, 0.45, smoothstep(10.0, 48.0, dist));
-  e = max(e * mix(1.0, 0.55, sliver), crease * 0.80) * w;
+  float w = mix(0.97, 0.48, smoothstep(10.0, 48.0, dist));
+  e = max(e * mix(1.0, 0.55, sliver), crease * 0.90) * w;
   col = mix(col, mix(vec3(0.17, 0.11, 0.20), col * 0.30, 0.25), e);
 
   // bloom: screened on, so that it brightens without flattening

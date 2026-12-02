@@ -58,8 +58,9 @@ Moving (each returns whether it worked; all stop early when the level is won or 
 - `B.step(n)` advance n frames (1/60 s) with the keys as they are. `B.release()` lets go of all keys.
 - `B.hold(['KeyW', ...], pred, max)` hold keys until pred().
 - `B.wait(pred, max)` stand still until pred().
-- `B.face(T)` turn until forward is the axis direction T. Flat ground only.
+- `B.face(T)` turn until forward is the axis direction T (it turns close, lets go, and lets the turn settle). Flat ground only.
 - `B.steer(d)` press the turn keys that swing forward toward d this frame; returns how well aligned (1 = facing it).
+- `B.trim(d)` let go, let any settling onto an axis finish, then tap (a tap never settles) until facing d.
 - `B.goto(point, tol, max)` steer and walk to a point over continuous ground (any surface).
 - `B.follow(dirFn, pred, max, hop)` walk the way dirFn() points until pred(); `hop` jumps where the floor ends.
 - `B.advance(pred, max)` walk forward, jumping where the floor ends or steps up.

@@ -2,8 +2,8 @@
 // parapet through z, and ride the ferry by blocking the beam and letting it go again.
 (h) => { const { g, W, K, p, B, dot, add, sub, len, unit, won, X, Y, Z, Wv, neg, note, ring } = h;
   const res = [], gate = (name) => W.body(name).gate.k, eye = (id) => W.plate(id).on;
-  // one click of a turning key at a time, as a player does it: every frame used here is square to the axes
-  const turn = (keys) => keys.split(' ').every((k) => { const F0 = p.F.slice(), ok = B.hold([k], () => Math.abs(dot(p.F, F0)) < 1e-9, 400); B.step(4); return ok; });
+  // a quarter turn per key, as a player does it: hold until nearly square, let go, and it settles onto the axis
+  const turn = (keys) => keys.split(' ').every((k) => { const F0 = p.F.slice(); B.hold([k], () => Math.abs(dot(p.F, F0)) < 0.02, 400); B.step(20); return Math.abs(dot(p.F, F0)) < 1e-9; });
   // face F with R on the right (L Ø K swings the hidden direction round to the right hand; L J K the other way)
   const frame = (F, R) => { let ok = B.face(F); for (let i = 0; i < 2 && dot(p.R, R) < 0.99; i++) ok = turn(dot(p.A, R) < -0.99 ? 'KeyL KeyJ KeyK' : 'KeyL Semicolon KeyK') && ok;
     return ok && dot(p.F, F) > 0.999 && dot(p.R, R) > 0.999; };

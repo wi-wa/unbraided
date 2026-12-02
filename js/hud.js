@@ -55,7 +55,8 @@ const Hud = (function () {
   /* The globe of headings. Your heading is a unit vector, so it is a point on a sphere whose
      axes are the world's and never move. (Only x, y, z are drawn; when your heading has a w
      part too, the dot sinks inside the ball.) Turning slides the point along a great circle:
-     K/L toward your right vector, J/Ø toward the hidden one. The four short arcs through the
+     K/L toward your right vector, J/Ø toward the hidden one. The faint circle is the headings of
+     your slice, marked D and A where sidestepping takes you. The four short arcs through the
      point show which way each key would take it. The diamond is the direction to the goal;
      the pink dot, while you hold a control sphere, is its marker. */
   function drawGlobe() {
@@ -112,6 +113,15 @@ const Hud = (function () {
         }
       }
       if (!S.engaged) {
+        // the circle of headings in your slice (K / L turn you round it), and its two sides, where A / D step you
+        arc(p.F, p.R, 0, 2 * Math.PI, 64, front, INK, dim * 0.35, 1.2);
+        for (const [v, key] of [[p.R, 'D'], [neg3(p.R), 'A']]) {
+          const q = onGlobe(v);
+          if ((q.d >= 0) !== front) continue;
+          gc.globalAlpha = dim; gc.setLineDash([]); gc.lineWidth = 1.5; gc.strokeStyle = INK; gc.fillStyle = '#fffaf0';
+          gc.beginPath(); gc.arc(q.x, q.y, 7, 0, 7); gc.fill(); gc.stroke();
+          gc.fillStyle = INK; gc.font = '700 10px ui-monospace, "DejaVu Sans Mono", monospace'; gc.fillText(key, q.x, q.y + 0.5);
+        }
         for (const [v, key, col] of tracks) {
           arc(p.F, v, 0.16, 0.62, 8, front, col, dim * 0.9, 2);
           const t = onGlobe(mix3(p.F, v, 0.84));

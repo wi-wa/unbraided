@@ -7,7 +7,8 @@
   const onPier = (a, b, cc) => pt(add(add(add(Q, e1, a / R), e2, b / R), e3, cc / R), 0.10);
   const GD = go(D, neg(u1), 1.15), SD = go(Wv, Y, 0.95);
   const planet = W.body('planet'), blockA = W.blocks[0], blockB = W.blocks[1];
-  const turn = (d) => { for (let k = 0; k < 600 && B.steer(d) < 0.9995; k++) B.step(); B.release(); return true; };
+  // turn to face d; if letting go settles you onto an axis, tap back
+  const turn = (d) => { for (let k = 0; k < 600 && B.steer(d) < 0.9995; k++) B.step(); B.release(); B.step(); if ([p.turn1, p.turn2].some((s) => s.snap)) B.trim(d); return true; };
   // walk (on ground that may be moving) to the point target() gives, stopping `tol` short of it, measured along the ground
   const to = (target, tol = 0.35, max = 900) => B.follow(() => sub(target(), p.pos), () => { const d = sub(target(), p.pos); return len(sub(d, add([0, 0, 0, 0], p.U, dot(d, p.U)))) < tol; }, max);
   const E = () => g.toggleEngage();
@@ -28,12 +29,17 @@
   res.push(to(() => blockB.c, 0.85, 1500)); E(); res.push(g.S.carrying === blockB); note('block B');
   // 7. to the station's foot, on the still circle under its edge; set the block down there
   const foot = pt(Wv), flat = (d) => len(sub(d, add([0, 0, 0, 0], p.U, dot(d, p.U))));
-  res.push(to(() => pt(go(Wv, neg(Y), 2.2)), 0.2, 1500), B.follow(() => sub(foot, p.pos), () => flat(sub(foot, p.pos)) < 0.98, 300)); E(); B.step(20);
+  res.push(to(() => pt(go(Wv, neg(Y), 2.2)), 0.2, 1500), B.follow(() => sub(foot, p.pos), () => flat(sub(foot, p.pos)) < 1.15, 300));
+  B.wait(() => len(p.vel) < 0.03, 90);
+  for (let k = 0; k < 80 && flat(sub(foot, p.pos)) > 0.97; k++) { B.steer(sub(foot, p.pos)); K.KeyW = true; B.step(); B.release(); B.step(3); }   // creep up to it
+  B.wait(() => len(p.vel) < 0.03, 90); turn(sub(foot, p.pos)); E(); B.step(20);
   res.push(!g.S.carrying, len(sub(blockB.c, pt(Wv, 0.35))) < 0.15); note('block at the foot ' + len(sub(blockB.c, pt(Wv, 0.35))).toFixed(2));
   // 8. hop onto it, and jump onto the station
   B.wait(() => false, 120); res.push(len(sub(blockB.c, pt(Wv, 0.35))) < 0.15);       // (it stays put)
   turn(sub(foot, p.pos)); K.KeyW = true; K.Space = true; B.step(10); K.Space = false; res.push(B.wait(() => p.grounded && p.ground === blockB, 120)); K.KeyW = false; B.step(10);
-  turn(sub(pt(SD), p.pos)); K.KeyW = true; K.Space = true; B.step(14); K.Space = false; res.push(B.wait(() => p.grounded && p.ground.name === 'station', 120)); B.release(); note('on the station');
+  turn(sub(pt(SD), p.pos)); K.KeyW = true; K.Space = true; B.step(14); K.Space = false;
+  for (let k = 0; k < 120 && !(p.grounded && p.ground.name === 'station'); k++) B.step();     // W held until you land
+  B.release(); res.push(p.grounded && p.ground.name === 'station'); note('on the station');
   // 9. across the deck and over the wall into the yard
   const yc = go(D, [0, c, 0, -c], 1.0);
   turn(sub(pt(go(SD, Y, 2)), p.pos)); res.push(B.hold(['KeyW'], () => dot(sub(p.pos, pt(SD)), unit(sub(pt(go(SD, Y, 1)), pt(SD)))) > 0.25, 120));

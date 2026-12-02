@@ -3,7 +3,7 @@
 // take the block back through the hatch from inside; block on the mint plate; in to the beacon.
 (h) => { const { g, W, K, p, B, dot, add, sub, len, unit, won, X, Y, Z, Wv, neg, note, ring } = h;
   const KX = 17, res = [];
-  // walk like a player: face an axis (a click onto it), then hold W until you are there. No steering.
+  // walk like a player: face an axis (turn close, let go, it settles onto it), then hold W until you are there. No steering.
   const face = (T) => B.face(T) || B.face(T) || B.face(T);
   const settle = () => B.wait(() => len(p.vel) < 0.03, 90);
   const to = (axis, v, tol = 0.06, max = 900) => { const s = Math.sign(v - p.pos[axis]) || 1, T = [0, 0, 0, 0]; T[axis] = s;

@@ -10,7 +10,7 @@
   // The sun is a 4D direction. It starts almost inside your slice; turn through z and
   // shadows begin to fall out of (and into) the part of the world you can see.
   const SUN = V4.norm([0.62, 0.42, 0.10, 0.52]);
-  const FOCAL = 1.35;
+  const FOCAL = 1.18;                      // 80 degrees of view, top to bottom
 
   // which levels have been finished (remembered between visits)
   // (the game used to be called Anakata, then Tesseract: progress saved under those names still counts)

@@ -32,7 +32,7 @@ level((() => {
   return {
     id: 'around-the-corner', zone: 0,
     name: 'Around the Corner',
-    hint: 'The walkway seems to stop. It does not: the ground goes on in the one direction your screen leaves out. J and Ø swing your view round into that direction, a quarter turn at a click. A pink plate holds a pink door open while something stands on it, wherever that door is.',
+    hint: 'The walkway seems to stop. It does not: the ground goes on in the one direction your screen leaves out. J and Ø swing your view round into that direction; let go near a quarter turn and it settles there. A pink plate holds a pink door open while something stands on it, wherever that door is.',
     lesson: 'The island was in your slice from the first moment, and so was the door it opens, just not in the same slice. Ground here has three directions and the screen shows two of them: a thing can be right round a corner you cannot see.',
     start: { at: [0, 0, 0] },
     goal: [21.0, 0, 0],

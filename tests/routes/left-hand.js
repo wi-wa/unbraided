@@ -29,7 +29,7 @@
   B.hold(['KeyW'], () => false, 20); E(); res.push(!g.S.carrying && on('b')); note('mint ' + on('b'));
   B.step(40); res.push(B.goto([9.0, 0.8, 0, 0], 0.15), B.face(X), B.hold(['KeyW'], () => p.pos[0] > 11.1, 200), B.goto([11.1, -0.75, 0, 0], 0.15), B.face(neg(X))); E(); res.push(!!g.S.carrying);
   // 8, 9, 10. the violet wall is in the hidden direction: face it with the right hand toward -x
-  res.push(B.goto([12.3, -0.75, 5.3, 0], 0.15), turnTo(Z, neg(X)));
+  res.push(B.face(X), B.hold(['KeyW'], () => p.pos[0] > 12.25, 200), turnTo(Z, neg(X)), B.hold(['KeyW'], () => p.pos[2] > 5.3, 400));
   B.hold(['KeyW'], () => false, 30); E(); res.push(!g.S.carrying && on('c')); note('violet ' + on('c'));
   // 11. the beacon
   B.step(40); res.push(B.goto([12.3, 0.8, 5.3, 0], 0.15), B.face(Z), B.hold(['KeyW'], () => p.pos[2] > 7.4, 200), B.goto(W.goal, 0.4, 900));

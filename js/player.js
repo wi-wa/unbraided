@@ -15,8 +15,9 @@ const Player = (function () {
 
   const WALK = 2.6, STRAFE = 2.2;
   const TURN = 0.85, PITCH = 0.7;          // radians per second
-  const DETENT = 0.05;                     // rad: this close to an axis, a turn clicks onto it
-  const DWELL = 0.14;                      // rad of further turning the click then absorbs
+  const SNAP = 0.12;                       // rad: let go of a turning key this close to an axis and you settle onto it
+  const SNAP_MIN = 0.15;                   // rad: ...if the key turned you at least this far (a short tap to fine-tune never snaps)
+  const SNAP_RATE = 2.5;                   // rad/s: how fast you settle
   const JUMP = 4.2, JUMP_BOOST = 12, JUMP_HOLD = 0.16;
   const FEET_R = 0.28;                     // the ball you stand on
   const CENTRE = 0.8;                      // height of your middle above your feet
@@ -40,8 +41,8 @@ const Player = (function () {
       ground: null, groundN: st.U.slice(),   // what you are standing on, and its surface normal
       attached: null, stickN: st.U.slice(), stickLock: 0, hopFrom: null, hopN: st.U.slice(), hopT: 0,
       jumpHold: 0, coyote: 0, jumpBuf: 0, spaceWas: false, portalCool: 0,
-      // per-plane detent state: how much turning is still being absorbed, and in which direction
-      turn1: { left: 0, dir: 0 }, turn2: { left: 0, dir: 0 }, turn3: { left: 0, dir: 0 }, tilt: { left: 0, dir: 0 },
+      // per-plane turning state: the key last held, and how much settling onto an axis is left after you let go
+      turn1: {}, turn2: {}, turn3: {}, tilt: {}, push: [{}, {}, {}, {}], pushOf: null,
       phase: 0,
     });
     tidy(player);
@@ -75,36 +76,44 @@ const Player = (function () {
     p.F = F; p[moved] = clean(strip(M, F));
   }
 
-  /* One step of turning in the plane spanned by X and Y (X turns toward Y when dir > 0).
-     The rotation never leaves that plane, and nothing here runs unless a key is down.
+  /* One step of turning in the plane spanned by X and Y (X turns toward Y when dir > 0; dir 0
+     when no key is down). The rotation never leaves that plane.
 
-     Detents: whenever X is about to have a world component pass through zero, the turn jumps
-     exactly onto that angle and holds there while the key absorbs another DWELL of turning.
-     Let go during the hold and you are exactly aligned. Returns true on the click. */
-  function turnPlane(X, Y, dir, step, st) {
-    if (st.left > 0 && st.dir === dir) { st.left -= step; return false; }
-    st.left = 0; st.dir = dir;
-    let ahead = Infinity;
-    for (let i = 0; i < 4; i++) {
-      const u = X[i], v = Y[i];
-      if (Math.abs(u) < 1e-7 && Math.abs(v) < 1e-7) continue;   // stays 0 all the way round this plane
-      // X_i(a) = u cos a + v sin a = 0  at  a = atan2(-u, v) (mod pi); we turn by dir * a
-      let s = dir * Math.atan2(-u, v);
-      s = ((s % Math.PI) + Math.PI) % Math.PI;
-      if (s > 1e-6 && s < ahead) ahead = s;
+     While the key is held you turn freely. When you let go within SNAP of an axis (an angle at
+     which one of X's world components is zero) that you were turning toward or have just passed,
+     the turn eases on round onto it exactly. The axis the turn started from does not count, and a
+     short tap (less than SNAP_MIN of turning) never snaps, so you can fine-tune a heading near an axis.
+     Returns 'turn' while anything moved, 'click' on the step that lands on the axis, '' if nothing did. */
+  function turnPlane(X, Y, dir, step, st, dt) {
+    if (dir) {
+      if (st.dir !== dir) st.turned = 0;
+      V4.rotPair(X, Y, dir * step);
+      st.dir = dir; st.turned += step; st.snap = 0;
+      return 'turn';
     }
-    // "+ step": if this step would end inside the window, go straight to the axis instead,
-    // so after any frame of turning you are either more than DETENT away or exactly on it
-    // (a click just made does not catch again until you have turned clear of it: on a turning
-    // ring your heading is always being nudged a hair off the axis you clicked onto)
-    if (ahead <= DETENT + step && !(st.free > 0)) {
-      V4.rotPair(X, Y, dir * ahead);
-      st.left = DWELL; st.free = 2.5 * DETENT;
-      return true;
+    if (st.dir) {
+      // just let go: the nearest angle, either way, at which a component of X passes through zero
+      const from = -st.dir * st.turned;            // where this turn began, as an angle from here
+      st.dir = 0; st.snap = 0;
+      let near = Infinity;
+      for (let i = 0; i < 4; i++) {
+        const u = X[i], v = Y[i];
+        if (Math.abs(u) < 1e-7 && Math.abs(v) < 1e-7) continue;   // stays 0 all the way round this plane
+        // X_i(a) = u cos a + v sin a = 0  at  a = atan2(-u, v) (mod pi)
+        let r = Math.atan2(-u, v);
+        r -= Math.PI * Math.round(r / Math.PI);
+        if (Math.abs(r - from) < 1e-4) continue;    // the axis you set out from
+        if (Math.abs(r) < Math.abs(near)) near = r;
+      }
+      if (st.turned >= SNAP_MIN && Math.abs(near) <= SNAP && Math.abs(near) > 1e-9) st.snap = near;
     }
-    st.free = Math.max(0, (st.free || 0) - step);
-    V4.rotPair(X, Y, dir * step);
-    return false;
+    if (!st.snap) return '';
+    const k = Math.sign(st.snap) * Math.min(Math.abs(st.snap), SNAP_RATE * dt);
+    V4.rotPair(X, Y, k);
+    st.snap -= k;
+    if (Math.abs(st.snap) > 1e-12) return 'turn';
+    st.snap = 0;
+    return 'click';
   }
 
   /** True when nothing tells you which way is up: no gravity to speak of, nothing underfoot. */
@@ -122,14 +131,13 @@ const Player = (function () {
     if (S.engaged) {
       // you have hold of a control sphere: the same keys push its marker instead.
       // K/L toward your left / right, J/Ø through the hidden axis, I/M up / down, W/S away / toward.
+      if (p.pushOf !== S.engaged) { p.pushOf = S.engaged; p.push = [{}, {}, {}, {}]; }
       const m = S.engaged.marker;
-      const push = (dir, axis, st) => {
-        if (!dir) { st.left = 0; return; }
+      [[t1, p.R], [t2, p.A], [t3, p.U], [held('KeyW') - held('KeyS'), p.F]].forEach(([dir, axis], i) => {
         const y = strip(axis, m), l = V4.len(y);
         if (l < 1e-4) return;
-        clicked = turnPlane(m, V4.scale(y, 1 / l), dir, TURN * dt, st) || clicked;
-      };
-      push(t1, p.R, p.turn1); push(t2, p.A, p.turn2); push(t3, p.U, p.tilt); push(held('KeyW') - held('KeyS'), p.F, p.turn3);
+        if (turnPlane(m, V4.scale(y, 1 / l), dir, TURN * dt, p.push[i], dt) === 'click') clicked = true;
+      });
       S.engaged.marker = clean(m);
       if (S.engaged.console.snap && !t1 && !t2 && !t3 && !held('KeyW') && !held('KeyS')) S.engaged.marker = V4.toward(S.engaged.marker, World.nearAxis(S.engaged.marker), 2.5 * dt);
       if (clicked) Sfx.click();
@@ -137,28 +145,26 @@ const Player = (function () {
     }
 
     // K/L: forward <-> right. J/Ø: forward <-> hidden.
-    if (t1) { clicked = turnPlane(p.F, p.R, t1, TURN * dt, p.turn1) || clicked; retidy(p, 'R'); } else p.turn1.left = 0;
-    if (t2) { clicked = turnPlane(p.F, p.A, t2, TURN * dt, p.turn2) || clicked; retidy(p, 'A'); } else p.turn2.left = 0;
+    let r = turnPlane(p.F, p.R, t1, TURN * dt, p.turn1, dt);
+    if (r) { retidy(p, 'R'); clicked = clicked || r === 'click'; }
+    r = turnPlane(p.F, p.A, t2, TURN * dt, p.turn2, dt);
+    if (r) { retidy(p, 'A'); clicked = clicked || r === 'click'; }
 
     if (adrift()) {
       // weightless and touching nothing: I/M pitch your whole body, forward <-> up, about your middle
-      if (t3) {
-        const c = V4.madd(p.pos, p.U, CENTRE);
-        clicked = turnPlane(p.F, p.U, t3, TURN * dt, p.turn3) || clicked;
-        retidy(p, 'U');
-        p.pos = V4.madd(c, p.U, -CENTRE);
-      } else p.turn3.left = 0;
-    } else if (t3) {
-      // otherwise I/M only tilt the gaze: they never change where you walk
-      const st = p.tilt, step = PITCH * dt;
-      if (st.left > 0 && st.dir === t3) st.left -= step;
-      else {
-        st.left = 0; st.dir = t3;
-        const ahead = -p.pitch * t3;                    // distance to level, if we are heading for it
-        if (ahead > 1e-6 && ahead <= DETENT + step) { p.pitch = 0; st.left = DWELL; clicked = true; }
-        else p.pitch = clamp(p.pitch + t3 * step, -1.45, 1.45);
+      const c = V4.madd(p.pos, p.U, CENTRE);
+      r = turnPlane(p.F, p.U, t3, TURN * dt, p.turn3, dt);
+      if (r) { retidy(p, 'U'); p.pos = V4.madd(c, p.U, -CENTRE); clicked = clicked || r === 'click'; }
+    } else {
+      // otherwise I/M only tilt the gaze: they never change where you walk. Let go near level and it levels.
+      const st = p.tilt;
+      if (t3) { if (st.dir !== t3) { st.from = p.pitch; st.turned = 0; } st.turned += PITCH * dt; p.pitch = clamp(p.pitch + t3 * PITCH * dt, -1.45, 1.45); st.dir = t3; st.snap = false; }
+      else if (st.dir) { st.dir = 0; st.snap = st.turned >= SNAP_MIN && Math.abs(p.pitch) <= SNAP && p.pitch !== 0 && st.from !== 0; }
+      if (st.snap) {
+        p.pitch -= Math.sign(p.pitch) * Math.min(Math.abs(p.pitch), SNAP_RATE * dt);
+        if (p.pitch === 0) { st.snap = false; clicked = true; }
       }
-    } else p.tilt.left = 0;
+    }
     if (clicked) Sfx.click();
   }
 
@@ -201,7 +207,7 @@ const Player = (function () {
   function carryBlock() {
     const b = S.carrying, p = player;
     if (b && b.hoop) World.holdHoop(b, p);         // a hoop stays as it was when you took it (and is solid: see World.hoopGuard)
-    else if (b) World.hold(b, holdPoint(0.8, 0.5), M4.fromCols(p.F, p.R, p.A, p.U));   // low, so in first person it fills only the bottom of the view
+    else if (b) World.hold(b, holdPoint(1.0, 0.7), M4.fromCols(p.F, p.R, p.A, p.U));   // out in front and low, so in first person it fills only the bottom of the view
   }
 
   // ------------------------------------------------------------ player physics
