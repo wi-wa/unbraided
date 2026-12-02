@@ -18,7 +18,7 @@
      - the same walk serves the eye ray, a short probe along the normal (ambient occlusion) and
        the probe toward the sun (soft shadow): three modes of one loop, so the shader stays small.
    A level that brings a shape of its own (World.addShape) gets a program with that shape's GLSL
-   added; so does a level with monsters. Programs are cached by their text.
+   added. Programs are cached by their text.
 
    Pass 1 renders colour (+ how much it glows, in alpha) and an aux buffer (id / depth / normal).
    The rest (js/renderer.js) blooms the glow, inks the outlines, grades, smooths the edges
@@ -27,13 +27,11 @@
 const Shaders = (function () {
   const f = (x) => (+x).toFixed(5);
   const v3 = (a) => `vec3(${f(a[0])},${f(a[1])},${f(a[2])})`;
-  const v4 = (a) => `vec4(${f(a[0])},${f(a[1])},${f(a[2])},${f(a[3])})`;
-  const hyp = Math.hypot;
 
-  const NCAP = 13, NMON = 8, NBOLT = 6, NPOOF = 4;
-  // Surface ids written to the aux buffer: 0 sky, 4 player, 5 bolt, 6 portal, 7 portal rim,
-  // then one per monster slot, then one per body. They must stay below 256.
-  const ID_PORTAL = 6, ID_RIM = 7, ID_MONSTER = 10, ID_BODY = 20, MAX_BODIES = 230;
+  const NCAP = 13;
+  // Surface ids written to the aux buffer: 0 sky, 4 player, 6 portal, 7 portal rim, then one per
+  // body. They must stay below 256.
+  const ID_PORTAL = 6, ID_RIM = 7, ID_BODY = 20, MAX_BODIES = 230;
 
   // ------------------------------------------------------------------ the data table
   // A float texture TW texels wide, read as one long row of vec4s. What changes every frame
@@ -63,36 +61,6 @@ const Shaders = (function () {
     L.ROWS = Math.ceil(o / TW);
     return L;
   })();
-
-  /* The built-in shapes, as the shader knows them: `gl` is the text world.js writes for the
-     shape (if world.js ever says something else, the body is drawn from world.js's own text
-     instead, like a shape a level brought), `ext` its half-size along its own axes. */
-  const KNOWN = {
-    glome: { id: 0, gl: (P) => `length(q)-${f(P[0])}`, ext: (P) => [P[0], P[0], P[0], P[0]] },
-    tess: { id: 1, gl: (P) => `sdTess(q,${v4(P)})`, ext: (P) => P.slice(0, 4) },
-    c16: { id: 2, gl: (P) => `sd16(q,${f(P[0])})`, ext: (P) => [P[0], P[0], P[0], P[0]] },
-    c24: { id: 3, gl: (P) => `sd24(q,${f(P[0])})`, ext: (P) => [P[0], P[0], P[0], P[0]] },
-    c5: { id: 4, gl: (P) => `sd5(q,${f(P[0])})`, ext: (P) => [4 * P[0], 4 * P[0], 4 * P[0], 4 * P[0]] },
-    duo: { id: 5, gl: (P) => `sdDuo(q,${f(P[0])},${f(P[1])})`, ext: (P) => [P[0], P[0], P[1], P[1]] },
-    sphn: { id: 6, gl: (P) => `sdSphn(q,${f(P[0])},${f(P[1])})`, ext: (P) => [P[0], P[0], P[0], P[1]] },
-    cubn: { id: 7, gl: (P) => `sdCubn(q,${f(P[0])},${f(P[1])})`, ext: (P) => [P[0], P[0], P[1], P[1]] },
-    tiger: { id: 8, gl: (P) => `sdTiger(q,${f(P[0])},${f(P[1])},${f(P[2])})`, ext: (P) => [P[0] + P[2], P[0] + P[2], P[1] + P[2], P[1] + P[2]] },
-    tsph: { id: 9, gl: (P) => `sdTsph(q,${f(P[0])},${f(P[1])})`, ext: (P) => [P[0] + P[1], P[0] + P[1], P[0] + P[1], P[1]] },
-    stor: { id: 10, gl: (P) => `sdStor(q,${f(P[0])},${f(P[1])})`, ext: (P) => [P[0] + P[1], P[0] + P[1], P[1], P[1]] },
-    ditor: { id: 11, gl: (P) => `sdDitor(q,${f(P[0])},${f(P[1])},${f(P[2])})`, ext: (P) => [P[0] + P[1] + P[2], P[0] + P[1] + P[2], P[1] + P[2], P[2]] },
-    cone: { id: 12, gl: (P) => `sdCone(q,${f(P[0])},${f(P[1])})`, ext: (P) => [P[0], P[0], P[0], P[1]] },
-    box: { id: 13, gl: (P) => `sdTess(q,${v4(P)})`, ext: (P) => P.slice(0, 4) },
-    arc: { id: 14, gl: (P) => `sdArc(q,${P.slice(0, 6).map(f).join(',')})`, ext: (P) => [P[0] + P[5], P[3], P[4], P[0] + P[5]] },
-    mobius: { id: 15, gl: (P) => `sdMobius(q,${P.slice(0, 5).map(f).join(',')})`, ext: (P) => [P[1] + P[0] + P[2] + P[4], Math.max(P[2], P[4]), P[3], P[0] + P[2] + P[4]] },
-    klein: { id: 16, gl: (P) => `sdKlein(q,${P.slice(0, 4).map(f).join(',')})`, ext: (P) => { const a = P[0] + P[1] + P[2] + P[3], b = P[1] + P[2] + P[3]; return [a, a, b, b]; } },
-    ring: { id: 17, gl: (P) => `sdRing(q,${P.slice(0, 4).map(f).join(',')})`, ext: (P) => [P[0] + P[1], P[0] + P[1], P[2], P[3]] },
-    rtess: { id: 19, gl: (P) => `sdTess(q,${v4([P[0] - P[4], P[1] - P[4], P[2] - P[4], P[3] - P[4]])})-${f(P[4])}`, ext: (P) => P.slice(0, 4) },
-    key: { id: 20, gl: (P) => { const h = P[0]; return `min(sdTess(q-${v4([0, -0.45 * h, 0, 0])},${v4([1.3 * h, 0.45 * h, 0.8 * h, h])}),sdTess(q-${v4([0.85 * h, 0.45 * h, 0, 0])},${v4([0.45 * h, 0.45 * h, 0.8 * h, h])}))`; },
-      ext: (P) => [1.3 * P[0], 0.9 * P[0], 0.8 * P[0], P[0]] },
-    branch: { id: 21, gl: (P) => `sdBranch(q,${v4(P)},${f(P[4] || 0)},${f(P[5] || 0)})`,
-      ext: (P) => [P[1], P[1], Math.sqrt(P[1]) + P[2], Math.sqrt(P[1]) + P[3] + (P[4] || 0)] },
-  };
-  const knows = (b) => { const K = KNOWN[b.shape]; return !!(K && b.S && K.id === b.S.id && !b.S.glsl && K.gl(b.P) === b.S.gl(b.P)); };
 
   /** Split boxes { lo, hi } into groups of at most `leaf` that lie close together (so that a
       ray which misses a group's bounds can skip every box in it). */
@@ -148,10 +116,10 @@ const Shaders = (function () {
     // --- everything turned, curved or moving, and the rims of the portals
     const custom = [];              // distance expressions the shader does not have built in
     const objs = drawn.filter((b) => !b.terrain).map((b) => {
-      const mine = knows(b);
-      let ty = mine ? KNOWN[b.shape].id : 0;
+      const mine = b.S.id < 100;      // built in: the shader has its distance (shapeDist)
+      let ty = b.S.id;
       if (!mine) { const src = b.S.gl(b.P); ty = custom.indexOf(src); if (ty < 0) { ty = custom.length; custom.push(src); } ty += 100; }
-      return { b, br: b.br, ty, ext: mine ? KNOWN[b.shape].ext(b.P) : [b.br, b.br, b.br, b.br], P: mine ? b.P : [], ref: b.index };
+      return { b, br: b.br, ty, ext: mine ? b.S.ext(b.P) : [b.br, b.br, b.br, b.br], P: mine ? b.P : [], ref: b.index };
     });
     PT.forEach((e, i) => objs.push({ rim: e, br: e.r + 0.10, ty: 9, ext: [e.r + 0.07, e.r + 0.07, e.r + 0.07, 0.07], P: [e.r, 0.07], ref: -1 - i }));
     if (objs.length > CAP.obj) throw new Error(`at most ${CAP.obj} curved, tilted or moving bodies and portal ends (has ${objs.length})`);
@@ -265,7 +233,7 @@ const Shaders = (function () {
     const shards = bodies.filter((b) => b.shard);
     return {
       data, width: TW, rows: LAY.ROWS, dynRows: LAY.DYN_ROWS, refresh, bodies, masks, groups: NG,
-      src: (combat) => fragment({ glsl, custom, combat }),
+      src: () => fragment({ glsl, custom }),
       // per-level numbers the shader takes as uniforms
       count: [bGroups.length, oGroups.length, PT.length, dunes.length], wells: wells.length,
       worldC: B.centre, worldR: B.radius,
@@ -284,7 +252,7 @@ void main(){
 
   // ------------------------------------------------------------------ the scene program
   function fragment(opt) {
-    const D = World.DUNE, COMBAT = !!opt.combat;
+    const D = World.DUNE;
     return `#version 300 es
 precision highp float;
 precision highp int;
@@ -304,7 +272,7 @@ uniform int uZero;             // always 0. Loops that start from it are not unr
 uniform vec4 uCamPos, uCamF, uCamR, uCamU, uCamA;
 uniform float uFocal;
 uniform vec4 uSun;
-uniform float uGhost, uHideHead;
+uniform float uHideHead;
 uniform vec4 uGoal, uGoalUp;   // foot of the goal beacon and the direction it stands up in
 uniform float uGoalOn;
 uniform ivec4 uCount;          // groups of flat boxes, groups of other bodies, portal ends, dune slabs
@@ -326,22 +294,9 @@ uniform float uCapR[NCAP];
 uniform vec4 uPlC, uPlF, uPlR, uPlU;
 uniform vec4 uPlA, uPlB;       // a capsule that holds the whole figure: its two ends ...
 uniform float uPlBR;           // ... and its radius
-uniform float uPlFlash;
-${COMBAT ? `
-#define NMON ${NMON}
-uniform vec4 uMonC[NMON];
-uniform mat4 uMonM[NMON];
-uniform vec4 uMonP[NMON];   // x: type (-1 = empty), y: scale, z: hit flash, w: squash
-uniform vec4 uMonF[NMON];   // unit vector from monster toward the player
-#define NBOLT ${NBOLT}
-uniform vec4 uBolt[NBOLT];
-uniform float uBoltOn[NBOLT];
-#define NPOOF ${NPOOF}
-uniform vec4 uPoof[NPOOF];
-uniform vec2 uPoofP[NPOOF]; // radius, opacity` : ''}
+
 
 const int OD = ${LAY.OD}, OG = ${LAY.OG}, PT = ${LAY.PT}, MK = ${LAY.MK}, SW = ${LAY.SW}, BG = ${LAY.BG}, BX = ${LAY.BX}, BI = ${LAY.BI}, OS = ${LAY.OS}, OR = ${LAY.OR}, DN = ${LAY.DN}, MT = ${LAY.MT}, WL = ${LAY.WL};
-const float MON_BR = 1.62;
 const vec4 NPROJ = vec4(0.37, 0.52, 0.61, 0.47);
 const vec4 ONE = vec4(1.0);
 const vec4 AO_T = vec4(0.05, 0.13, 0.27, 0.48);     // the occlusion probe: how far out along the normal it feels,
@@ -394,7 +349,7 @@ float sdTess(vec4 p, vec4 b){
   return length(max(q, 0.0)) + min(max(max(q.x, q.y), max(q.z, q.w)), 0.0);
 }
 float sd16(vec4 p, float s){ p = abs(p); return (p.x + p.y + p.z + p.w - s) * 0.5; }
-// the two-storey floor z2^2 = z1 (see world.js)
+// the two-storey floor z2^2 = z1 (see shapes.js)
 float sdBranch1(vec2 zw, float r, float x, vec4 P, float L, float xl){
   float dz = abs(zw.x), dw = zw.y;
   float d = box2(vec2(dz - P.z, abs(dw) - P.w));
@@ -451,7 +406,7 @@ float sdArc(vec4 q, float R, float f0, float f1, float hy, float hz, float ht){
   else { vec2 e = vec2(cos(be), sin(be)); d2 = length(uv - e * clamp(dot(uv, e), R - ht, R + ht)); }
   return box3(vec3(d2, abs(q.y) - hy, abs(q.z) - hz));
 }
-// a Mobius band on a stadium loop in the local x-w plane; it half-twists along the top straight (see world.js)
+// a Mobius band on a stadium loop in the local x-w plane; it half-twists along the top straight (see shapes.js)
 float sdMobius(vec4 q, float Rb, float L, float wide, float hz, float ht){
   float x = q.x, w = q.w, rr, u;
   if (x > L) { rr = length(vec2(x - L, w)) - Rb; u = 2.0 * L + Rb * (atan(w, x - L) + 1.57079633); }
@@ -462,7 +417,7 @@ float sdMobius(vec4 q, float Rb, float L, float wide, float hz, float ht){
   float c = cos(a2), s = sin(a2);
   return box3(vec3(abs(rr * c + q.y * s) - ht, abs(-rr * s + q.y * c) - wide, abs(q.z) - hz)) * 0.7;
 }
-// a Klein bottle widened into ground: a 3D sheet with one side (see world.js)
+// a Klein bottle widened into ground: a 3D sheet with one side (see shapes.js)
 float sdKlein(vec4 q, float R, float r, float hw, float ht){
   float u = atan(q.y, q.x), rr = length(q.xy) - R;
   float c = cos(0.5 * u), s = sin(0.5 * u);
@@ -490,7 +445,7 @@ float sdDuneSlab(vec4 p, vec3 c, vec3 h, float top, float amp, float k, float bo
 // ---------------------------------------------------------------- shapes the level brought with it
 ${opt.glsl}
 
-// Distance to a shape in its own coordinates q. a = P[0..3], b = P[4..7] (see world.js SHAPES).
+// Distance to a shape in its own coordinates q. a = P[0..3], b = P[4..7] (see shapes.js).
 float sdShape(int ty, vec4 q, vec4 a, vec4 b){
   if (ty < 8) {
     if (ty < 4) {
@@ -528,47 +483,7 @@ float sdPlayer(vec4 p, bool noHead){
   }
   return d;
 }
-${COMBAT ? `
-// ---------------------------------------------------------------- monsters
-float gPart = 0.0;
-vec4 gLoc = vec4(0.0);
-vec3 eyeSpec(int ty){   // forward offset, up offset, radius (in body units)
-  return ty == 0 ? vec3(0.70, 0.30, 0.44) : (ty == 1 ? vec3(0.50, 0.05, 0.42) : vec3(0.84, 0.20, 0.38));
-}
-float sdHorn(vec4 q, vec4 dir){
-  float h;
-  float d = sdSeg(q, dir * 0.85, dir * 1.5, h);
-  return (d - mix(0.2, 0.03, h)) * 0.9;
-}
-// Sets gPart (0 body, 1 eye, 2 horn) and gLoc (body-local position).
-float sdMonster(int i, vec4 p){
-  vec4 P = uMonP[i];
-  float s = P.y;
-  int ty = int(P.x + 0.5);
-  vec4 rel = (p - uMonC[i]) / s;
-  vec4 q = uMonM[i] * rel;
-  float d;
-  gPart = 0.0;
-  if (ty == 0) {
-    float sq = P.w;
-    vec4 qb = q;
-    qb.w *= 1.0 + sq;
-    qb.xyz *= 1.0 - 0.4 * sq;
-    d = (length(qb) - 1.0) / max(1.0 + sq, 1.0 - 0.4 * sq);
-    vec4 qh = vec4(q.x, abs(q.y), abs(q.z), q.w);
-    float hd = min(sdHorn(qh, vec4(0.25, 0.62, 0.0, 0.74)), sdHorn(qh, vec4(0.25, 0.0, 0.62, 0.74)));
-    if (hd < d) { d = hd; gPart = 2.0; }
-  } else if (ty == 1) {
-    d = sd16(q, 1.25);
-  } else {
-    d = sdTess(q, vec4(0.72)) - 0.1;
-  }
-  vec3 es = eyeSpec(ty);
-  float de = length(rel - (uMonF[i] * es.x + vec4(0.0, 0.0, 0.0, es.y))) - es.z;
-  if (de < d) { d = de; gPart = 1.0; }
-  gLoc = q;
-  return d * s;
-}` : ''}
+
 
 vec2 ballHit(vec4 oc, vec4 rd, float R){
   float b = dot(oc, rd);
@@ -1006,48 +921,9 @@ vec3 playerColor(vec4 p, int ci){
   else if (ci <= 9) c = pants;
   else if (ci <= 11) c = boot;
   else c = pack;
-  return mix(c, vec3(1.0, 0.35, 0.30), uPlFlash);
+  return c;
 }
-${COMBAT ? `
-vec3 monsterColor(int i, vec4 p, vec4 q, float part, out float gloss){
-  vec4 P = uMonP[i];
-  int ty = int(P.x + 0.5);
-  vec3 body = ty == 0 ? vec3(0.58, 0.38, 0.84) : (ty == 1 ? vec3(0.92, 0.27, 0.31) : vec3(0.20, 0.50, 0.47));
-  vec3 c = body;
-  gloss = 0.0;
-  if (part > 1.5) {
-    c = vec3(0.99, 0.94, 0.78);
-  } else if (part > 0.5) {
-    vec3 es = eyeSpec(ty);
-    vec4 F = uMonF[i];
-    vec4 v = ((p - uMonC[i]) / P.y - (F * es.x + vec4(0.0, 0.0, 0.0, es.y))) / es.z;
-    float fw = dot(v, F), up = v.w;
-    float side = sqrt(max(1.0 - fw * fw - up * up, 0.0));
-    c = vec3(1.0, 0.98, 0.93); gloss = 1.0;
-    if (fw > 0.80) c = vec3(0.10, 0.07, 0.14);
-    if (dot(v, normalize(F * 0.85 + vec4(0.0, 0.0, 0.0, 0.45))) > 0.975) c = vec3(1.0);
-    if (up > 0.30 + 0.55 * side) { c = body * 0.55; gloss = 0.0; }
-  } else if (ty == 0) {
-    float spots = sin(q.x * 6.0 + 1.0) * sin(q.y * 6.0 + 2.0) * sin(q.z * 6.0 + 0.5) * sin(q.w * 6.0);
-    if (spots > 0.22) c = body * 0.76;
-    float side = length(q.yz);
-    float mw = (q.w + 0.42) * 2.6;
-    if (q.x > 0.2 && side * side + mw * mw < 0.30) {
-      c = vec3(0.17, 0.07, 0.14);
-      if (mw > 0.12 && fract(side * 4.5 + 0.25) > 0.35) c = vec3(0.99, 0.96, 0.90);
-    }
-  } else if (ty == 1) {
-    vec4 a = abs(q);
-    float mx = max(max(a.x, a.y), max(a.z, a.w));
-    if (q.x * q.y * q.z * q.w > 0.0) c *= 0.80;
-    c = mix(c, vec3(1.0, 0.82, 0.25), smoothstep(0.60, 0.64, mx / 1.25));
-  } else {
-    vec4 a = abs(q);
-    float second = max(max(min(a.x, a.y), min(a.z, a.w)), min(max(a.x, a.y), max(a.z, a.w)));
-    if (second > 0.56) c = body * 0.55;
-  }
-  return mix(c, vec3(1.0), clamp(P.z, 0.0, 1.0));
-}` : ''}
+
 
 // ---------------------------------------------------------------- shapes a ray meets exactly
 // Each gives how far along the ray lo + t * ld (in the shape's own coordinates; lir = 1 / ld) the
@@ -1177,7 +1053,7 @@ void main(){
     vec4 par = step(abs(rd), vec4(1e-5)) * 1e9;        // axes the ray runs along say nothing about where it comes closest
     float tMin = mode == 0 ? t0 : 0.02;
     float tB = t1, soft = 1.0;
-    int kind = 0, idx = -1, grp = -1;                  // what is nearest so far: 1 flat box, 2 other body, 3 player, 4 monster, 5 dune
+    int kind = 0, idx = -1, grp = -1;                  // what is nearest so far: 1 flat box, 2 other body, 3 player, 5 dune
     // Which groups of bodies need looking at: for the eye, those that reach into this patch of
     // the screen; for a probe, those near the body it sets out from, or between it and the sun.
     uvec4 gm = uvec4(0xFFFFFFFFu);
@@ -1371,29 +1247,7 @@ void main(){
         }
       }
     }
-${COMBAT ? `
-    // ---- monsters
-    if (!(mode == 2 && kind != 0)) for (int i = uZero; i < NMON; i++) {
-      if (uMonP[i].x < -0.5) continue;
-      vec4 oc = uMonC[i] - ro;
-      float b = dot(oc, rd), c2 = dot(oc, oc) - b * b, R = uMonP[i].y * MON_BR;
-      if (c2 > R * R) continue;
-      float hh = sqrt(R * R - c2), ta = max(b - hh, tMin), tb = min(b + hh, tB);
-      if (ta > tb) continue;
-      if (mode == 1) {
-        if (selfKind != 4 || i != selfIdx) for (int s = uZero; s < 4; s++) aoD[s] = min(aoD[s], sdMonster(i, ro + rd * AO_T[s]));
-        continue;
-      }
-      float tt = ta, d = 0.0; bool hit = false;
-      for (int s = uZero; s < 70; s++) {
-        d = sdMonster(i, ro + rd * tt);
-        if (d < 0.0008 + epsB * tt) { hit = true; break; }
-        if (mode == 2) soft = min(soft, kSoft * d / tt);
-        tt += d;
-        if (tt > tb) break;
-      }
-      if (hit && tt < tB) { tB = tt; kind = 4; idx = i; }
-    }` : ''}
+
 
     if (mode == 1) {
       // what the probe along the normal found: how much room there is round each of its four points
@@ -1469,14 +1323,8 @@ ${COMBAT ? `
       float hh, best = 1e9;
       for (int i = uZero; i < NCAP; i++) { float di = sdSeg(p, uCapA[i], uCapB[i], hh) - uCapR[i]; if (di < best) { best = di; sPart = float(i); } }
       sBody = -100;
-    }${COMBAT ? ` else if (kind == 4) {
-      for (int k = uZero; k < 5; k++) n += SIMPLEX[k] * sdMonster(idx, p + ne * SIMPLEX[k]);
-      n = normalize(n - vec4(0.0, 0.0, 0.0, 1.0));
-      sdMonster(idx, p);
-      q = gLoc; sPart = gPart;
-      sBody = -200 - idx;
-    }` : ''}
-    sId = sBody >= 0 ? ${ID_BODY} + sBody : (sBody == -100 ? 4 : (sBody <= -200 ? ${ID_MONSTER} - 200 - sBody : ${ID_RIM}));
+    }
+    sId = sBody >= 0 ? ${ID_BODY} + sBody : (sBody == -100 ? 4 : ${ID_RIM});
     if (sId == ${ID_RIM}) sPart = float(-1 - sBody);
     seen = true; sP = p; sN = n; sQ = q; sV = rd; sT = tB;
     if (hop == 0) { aId = float(sId); aN = 0.5 + 0.5 * dot(n, NPROJ); }
@@ -1512,8 +1360,7 @@ ${COMBAT ? `
       base = tail.z < 0.5 ? vec3(0.25, 0.65, 1.0) : vec3(1.0, 0.60, 0.15);
       base = mix(base, vec3(1.0), 0.25 + 0.25 * sin(uTime * 3.0 + dot(sQ.xyz, vec3(7.0, 5.0, 3.0))));
       glow = 0.9;
-    }${COMBAT ? `
-    else if (sId >= ${ID_MONSTER}) { base = monsterColor(sId - ${ID_MONSTER}, sP, sQ, sPart, gloss); soft3 = true; }` : ''}
+    }
 
     float stars = uSkyP.y;
     vec3 sunC = sunColor();
@@ -1568,35 +1415,7 @@ ${COMBAT ? `
   ro = uCamPos; rd = vd;
   float tHit = tFirst;                           // how far the eye ray went before the first thing it met
   float id = aId, depth = aDepth, nproj = aN;
-${COMBAT ? `
-  // Monsters just outside the visible slice, drawn as stippled ghosts.
-  if (uGhost > 0.5 && id != 4.0) {
-    float st = mod(floor(gl_FragCoord.x * 0.5) + floor(gl_FragCoord.y * 0.5) + floor(uTime * 6.0), 2.0);
-    for (int i = uZero; i < NMON; i++) {
-      vec4 P = uMonP[i];
-      if (P.x < -0.5) continue;
-      vec4 oc = uMonC[i] - ro;
-      float tf = dot(oc, rd), ta = dot(oc, uCamA);
-      float R = P.y * MON_BR;
-      if (tf < 0.3 || dot(oc, oc) - tf * tf - ta * ta > R * R) continue;
-      float fade = smoothstep(0.25 * R, 0.6 * R, abs(ta)) * (1.0 - smoothstep(0.9, 1.4, abs(ta) / tf));
-      if (fade <= 0.0) continue;
-      vec4 gd = normalize(rd * tf + uCamA * ta);
-      float b = dot(oc, gd), c2 = dot(oc, oc) - b * b;
-      if (c2 > R * R) continue;
-      float hh = sqrt(R * R - c2), tt = max(b - hh, 0.0), d = 0.0; bool hit = false;
-      for (int s = uZero; s < 60; s++) { d = sdMonster(i, ro + gd * tt); if (d < 0.001 + 0.002 * tt) { hit = true; break; } tt += d; if (tt > b + hh) break; }
-      if (!hit || (tHit >= 0.0 && tt > tHit + 1.5)) continue;
-      vec4 pg = ro + gd * tt;
-      vec3 gc = ta > 0.0 ? vec3(1.0, 0.32, 0.80) : vec3(0.18, 0.88, 0.98);
-      if (gPart > 0.5 && gPart < 1.5) {
-        vec3 es = eyeSpec(int(P.x + 0.5));
-        vec4 v = ((pg - uMonC[i]) / P.y - (uMonF[i] * es.x + vec4(0.0, 0.0, 0.0, es.y))) / es.z;
-        gc = dot(v, uMonF[i]) > 0.80 ? gc * 0.25 : mix(gc, vec3(1.0), 0.75);
-      }
-      col = mix(col, gc, fade * (st > 0.5 ? 0.85 : 0.25));
-    }
-  }` : ''}
+
 
   // gravity wells: a dark core with a bright ring of infalling light
   for (int i = uZero; i < uWells; i++) {
@@ -1686,35 +1505,7 @@ ${COMBAT ? `
       }
     }
   }
-${COMBAT ? `
-  // bolts: glowing glomes, intersected analytically
-  for (int i = uZero; i < NBOLT; i++) {
-    if (uBoltOn[i] < 0.5) continue;
-    vec4 oc = uBolt[i] - ro;
-    float b = dot(oc, rd);
-    float c2 = dot(oc, oc) - b * b;
-    if (b < 0.0 || (tHit >= 0.0 && b > tHit + 0.1)) continue;
-    const float r = 0.085;
-    if (c2 < r * r) {
-      float k = 1.0 - c2 / (r * r);
-      col = mix(vec3(1.0, 0.72, 0.20), vec3(1.0, 0.98, 0.80), step(0.45, k));
-      id = 5.0; depth = b; nproj = 0.5; bloom = 1.0;
-    } else {
-      float gl = 0.55 * exp(-c2 * 55.0);
-      col += vec3(1.0, 0.70, 0.25) * gl; bloom = max(bloom, gl);
-    }
-  }
-  // poofs: expanding hollow glomes
-  for (int i = uZero; i < NPOOF; i++) {
-    if (uPoofP[i].y <= 0.0) continue;
-    vec4 oc = uPoof[i] - ro;
-    float b = dot(oc, rd);
-    if (b < 0.0 || (tHit >= 0.0 && b > tHit + 0.6)) continue;
-    float dm = sqrt(max(dot(oc, oc) - b * b, 0.0));
-    float rr = uPoofP[i].x;
-    float ring = smoothstep(0.075, 0.045, abs(dm - rr)) + 0.6 * smoothstep(0.05, 0.03, abs(dm - rr * 0.55));
-    col = mix(col, vec3(1.0, 0.97, 0.84), clamp(ring, 0.0, 1.0) * uPoofP[i].y);
-  }` : ''}
+
 
   // bright things roll off toward white instead of clipping
   col = mix(col, 1.0 - exp(-(col - 0.82) / 0.18) * 0.18, step(vec3(0.82), col));
@@ -1886,7 +1677,6 @@ void main(){
   // What every picture gets last, at the size of the screen.
   const FINISH = `
 uniform float uTime;
-uniform float uHurt;
 uniform float uDim;
 uniform vec2 uOut;
 vec3 finish(vec3 col){
@@ -1900,7 +1690,6 @@ vec3 finish(vec3 col){
   vec2 vc = gl_FragCoord.xy / uOut - 0.5;
   float vig = dot(vc, vc);
   col *= 1.0 - 0.50 * vig * (0.6 + 0.8 * vig);
-  col = mix(col, vec3(0.90, 0.16, 0.18), uHurt * smoothstep(0.05, 0.45, vig) * 0.9);
   col = mix(col, vec3(0.20, 0.14, 0.24), uDim);
   return col;
 }`;
@@ -1991,5 +1780,5 @@ void main(){
   /** The scene program of a level that brings no shapes of its own (most of them share it). */
   const base = () => fragment({ glsl: '', custom: [], combat: false });
 
-  return { VERT, TILES, DOWN, UP, COMP, AA, SCALE, scene, base, NCAP, NMON, NBOLT, NPOOF, TILE };
+  return { VERT, TILES, DOWN, UP, COMP, AA, SCALE, scene, base, NCAP, TILE };
 })();

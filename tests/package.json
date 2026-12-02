@@ -1,0 +1,13 @@
+{
+  "name": "unbraided-tests",
+  "private": true,
+  "description": "Headless tests for Unbraided: see README.md",
+  "scripts": {
+    "check": "node check.js",
+    "play": "node play.js",
+    "test": "node check.js && node play.js && node menu.js"
+  },
+  "dependencies": {
+    "playwright-core": "1.65.1"
+  }
+}

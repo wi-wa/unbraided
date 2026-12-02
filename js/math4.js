@@ -85,14 +85,4 @@ const M4 = {
   },
   /** Matrix whose COLUMNS are the given vectors (local -> world for an orthonormal basis). */
   fromCols(c0, c1, c2, c3) { return [...c0, ...c1, ...c2, ...c3]; },
-  /** Matrix whose ROWS are the given vectors. For an orthonormal basis this
-      maps world coordinates into that basis (world -> local). */
-  fromRows(r0, r1, r2, r3) {
-    return [
-      r0[0], r1[0], r2[0], r3[0],
-      r0[1], r1[1], r2[1], r3[1],
-      r0[2], r1[2], r2[2], r3[2],
-      r0[3], r1[3], r2[3], r3[3],
-    ];
-  },
 };

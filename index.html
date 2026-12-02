@@ -13,7 +13,6 @@
   <div id="stats" class="panel">
     <div class="lvl"><b id="lvl-num">LEVEL 1</b><span id="lvl-name"></span></div>
     <div class="row"><span>TIME <b id="lvl-time">0.0</b></span><span>FALLS <b id="lvl-falls">0</b></span><span id="lvl-shard"></span></div>
-    <div id="hearts" aria-label="health"></div>
     <div id="hint"></div>
   </div>
 
@@ -36,7 +35,6 @@
     <div><kbd>I</kbd><kbd>M</kbd> look up / down</div>
     <div><kbd>Space</kbd> jump</div>
     <div class="free-only"><kbd>E</kbd> take / let go of controls</div>
-    <div class="combat-only"><kbd>F</kbd> throw bolt</div>
     <div class="dim"><kbd>R</kbd> restart <kbd>V</kbd> view <kbd>Z</kbd> zoom <kbd>P</kbd> pause <kbd>H</kbd> hide</div>
   </div>
 
@@ -82,16 +80,12 @@
     <p class="dim"><kbd>R</kbd> play it again &nbsp;·&nbsp; <kbd>Q</kbd> menu</p>
   </div>
 
-  <div class="card small hidden" id="card-dead">
-    <h2>flattened.</h2>
-    <p class="go">press <kbd>Enter</kbd> to try again</p>
-    <p class="dim"><kbd>Q</kbd> menu</p>
-  </div>
 </div>
 
 <pre id="err" class="hidden"></pre>
 
 <script src="js/math4.js"></script>
+<script src="js/shapes.js"></script>
 <script src="js/world.js"></script>
 <script src="js/levels/_kit.js"></script>
 <script src="js/levels/dune-hop.js"></script>
@@ -126,6 +120,10 @@
 <script src="js/levels/_order.js"></script>
 <script src="js/shaders.js"></script>
 <script src="js/renderer.js"></script>
+<script src="js/state.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/player.js"></script>
+<script src="js/hud.js"></script>
 <script src="js/game.js"></script>
 </body>
 </html>

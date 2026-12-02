@@ -59,9 +59,9 @@
                                    ctx = { t, dt, World }
               flow: (q, b) => [vx, vy, vz, vw]  its surface carries you at this speed (local
                                    coordinates): a conveyor
-   Shapes (world.js SHAPES): glome [r], tess / box [hx, hy, hz, hw], rtess, c16, c24, c5, duo,
+   Shapes (js/shapes.js): glome [r], tess / box [hx, hy, hz, hw], rtess, c16, c24, c5, duo,
    sphn [r, h], cubn, tiger, tsph, stor, ditor, cone, arc, mobius, klein, ring [R, t, w1, w2],
-   key, branch. A level can add its own with World.addShape (see world.js).
+   key, branch. A level can add its own with World.addShape (see shapes.js).
 
    THE KIT
    plates   { id, at [x, y, z, w], r, up, col, sticky, ride }

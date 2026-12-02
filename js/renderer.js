@@ -12,7 +12,7 @@
 const Renderer = (function () {
   let gl, canvas, vao;
   let level = null;                 // the level as packed by Shaders.scene()
-  let progScene = null, progCombat = null;   // (build entries: { p, ready, ... })
+  let progScene = null;   // (build entries: { p, ready, ... })
   let pTiles, pDown, pUp, pComp, pAA, pScale;
   let texData, texNoise, texMasks, texTiles, fbTiles, tilesW = 0, tilesH = 0;
   let fbScene, texCol, texAux, fbComp, texComp, fbAA, texAA;
@@ -133,8 +133,7 @@ const Renderer = (function () {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, level.width, level.rows, 0, gl.RGBA, gl.FLOAT, level.data);
     gl.bindTexture(gl.TEXTURE_2D, texMasks);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32UI, level.groups, 2, 0, gl.RGBA_INTEGER, gl.UNSIGNED_INT, level.masks);
-    progScene = build(level.src(false), 'scene', false);
-    progCombat = null;
+    progScene = build(level.src(), 'scene', false);
   }
 
   function attach(fbo, texs, w, h, internal, type) {
@@ -230,12 +229,7 @@ const Renderer = (function () {
 
     // ---- 1: the 4D scene
     bind(1, texNoise); bind(2, texTiles);
-    let combat = false;
-    for (let i = 0; i < f.monP.length; i += 4) if (f.monP[i] >= 0) combat = true;
-    for (let i = 0; i < f.boltOn.length; i++) if (f.boltOn[i]) combat = true;
-    for (let i = 1; i < f.poofP.length; i += 2) if (f.poofP[i] > 0) combat = true;
-    if (combat && !progCombat) progCombat = build(level.src(true), 'scene (with monsters)', false);
-    const use = combat && ready(progCombat) ? progCombat : (ready(progScene) ? progScene : (ready(base) ? base : null));
+    const use = ready(progScene) ? progScene : (ready(base) ? base : null);
     if (!use) {
       // nothing to draw with yet (the first program is still being built): a plain sky
       gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, outW, outH);
@@ -243,7 +237,6 @@ const Renderer = (function () {
       if (timing) gl.endQuery(timer.TIME_ELAPSED_EXT);
       return;
     }
-    if (use !== progCombat) combat = false;
     const P = pass(use.p, fbScene, lowW, lowH);
     gl.uniform1i(loc(P, 'uData'), 0);
     gl.uniform1i(loc(P, 'uNoise'), 1);
@@ -260,7 +253,6 @@ const Renderer = (function () {
     gl.uniform4fv(loc(P, 'uCamA'), f.camA);
     gl.uniform1f(loc(P, 'uFocal'), f.focal);
     gl.uniform4fv(loc(P, 'uSun'), f.sun);
-    gl.uniform1f(loc(P, 'uGhost'), f.ghost ? 1 : 0);
     gl.uniform1f(loc(P, 'uHideHead'), f.hideHead ? 1 : 0);
     gl.uniform4fv(loc(P, 'uGoal'), f.goal);
     gl.uniform4fv(loc(P, 'uGoalUp'), f.goalUp);
@@ -302,17 +294,6 @@ const Renderer = (function () {
     gl.uniform4fv(loc(P, 'uPlF'), f.plF);
     gl.uniform4fv(loc(P, 'uPlR'), f.plR);
     gl.uniform4fv(loc(P, 'uPlU'), f.plU);
-    gl.uniform1f(loc(P, 'uPlFlash'), f.plFlash);
-    if (combat) {
-      gl.uniform4fv(loc(P, 'uMonC'), f.monC);
-      gl.uniformMatrix4fv(loc(P, 'uMonM'), false, f.monM);
-      gl.uniform4fv(loc(P, 'uMonP'), f.monP);
-      gl.uniform4fv(loc(P, 'uMonF'), f.monF);
-      gl.uniform4fv(loc(P, 'uBolt'), f.bolt);
-      gl.uniform1fv(loc(P, 'uBoltOn'), f.boltOn);
-      gl.uniform4fv(loc(P, 'uPoof'), f.poof);
-      gl.uniform2fv(loc(P, 'uPoofP'), f.poofP);
-    }
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     if (stopAfter === 1) { if (timing) gl.endQuery(timer.TIME_ELAPSED_EXT); return; }
 
@@ -365,7 +346,6 @@ const Renderer = (function () {
     gl.uniform1f(loc(Q, 'uLast'), native ? 1 : 0);
     gl.uniform2f(loc(Q, 'uOut'), outW, outH);
     gl.uniform1f(loc(Q, 'uTime'), f.time);
-    gl.uniform1f(loc(Q, 'uHurt'), f.hurt);
     gl.uniform1f(loc(Q, 'uDim'), f.dim);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     if (!native) {
@@ -376,8 +356,7 @@ const Renderer = (function () {
       gl.uniform2f(loc(Q, 'uOut'), outW, outH);
       gl.uniform1f(loc(Q, 'uSharp'), 0.55);
       gl.uniform1f(loc(Q, 'uTime'), f.time);
-      gl.uniform1f(loc(Q, 'uHurt'), f.hurt);
-      gl.uniform1f(loc(Q, 'uDim'), f.dim);
+        gl.uniform1f(loc(Q, 'uDim'), f.dim);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
     if (timing) gl.endQuery(timer.TIME_ELAPSED_EXT);
