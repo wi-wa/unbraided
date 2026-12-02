@@ -73,7 +73,7 @@
         d = Math.max(d, rd - Math.hypot(q[0] - sg * ey * t, q[1], q[2], q[3] - ex * t)); }
       return P[6] > 0 ? Math.max(d, Math.abs(q[2]) - P[6]) : d; },
     gl: (P) => `sdSwFence(q,${P.slice(0, 8).map(World.fmt.f).join(',')})`,
-    br: (P) => P[2] + P[3],
+    br: (P) => (P[7] > 0 ? P[1] + P[7] * Math.round((P[2] - P[1]) / P[7]) : P[2]) + P[3],
     glsl: `float sdSwFence(vec4 q, float th, float r0, float r1, float t, float d1, float d2, float slab, float pitch){
   vec2 e = vec2(cos(th), sin(th)), ar = vec2(q.w, length(q.xyz));
   float s = clamp(dot(ar, e), r0, r1);

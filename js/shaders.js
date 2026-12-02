@@ -803,8 +803,8 @@ vec3 bodyColor(vec4 m0, vec4 m1, vec4 P, vec4 m3, vec4 p, vec4 q, vec4 n, float 
 #endif
 #if ${opt.signs ? 1 : 0}
   if (look == 17) {
-    float edge = max(abs(q.x) - 0.555, abs(q.w) - 0.355);
-    float rules = min(abs(q.w), min(abs(q.w - 0.13), abs(q.w + 0.13)));
+    float edge = max(abs(q.x) - 0.555, abs(q.w) - 0.1775);
+    float rules = min(abs(q.w), min(abs(q.w - 0.065), abs(q.w + 0.065)));
     float ink = max(smoothstep(-0.008, 0.008, edge),
       (1.0 - smoothstep(0.009, 0.02, rules)) * (1.0 - smoothstep(0.36, 0.38, abs(q.x))));
     return mix(base, colB, ink);

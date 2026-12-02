@@ -263,3 +263,5 @@ kbd {
   opacity: 0; transition: opacity 0.2s; pointer-events: none; line-height: 1.35; }
 #sign-card.on { opacity: 1; }
 #sign-card strong { display: block; margin-bottom: 4px; }
+
+.sign-equation { text-align: center; font: italic 1.12em Georgia, serif; margin-bottom: 4px; }

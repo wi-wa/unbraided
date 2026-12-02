@@ -208,6 +208,9 @@ const Hud = (function () {
     if (!sign) return;
     if (shownSign !== sign) {
       card.firstElementChild.textContent = sign.title;
+      const equation = card.querySelector('.sign-equation');
+      equation.hidden = !sign.eq;
+      equation.textContent = sign.eq || '';
       const body = card.lastElementChild;
       body.replaceChildren();
       sign.text.split(/(\[[^\]]+\])/g).forEach((part) => {
@@ -223,6 +226,8 @@ const Hud = (function () {
     let y = innerHeight / 2 - scale * V4.dot(offset, cam.U);
     y = Math.max(8, Math.min(innerHeight - h - 8, y));
     const stats = $('stats').getBoundingClientRect(), compass = $('compass').getBoundingClientRect();
+    const help = $('help').getBoundingClientRect();
+    if (help.height && x < help.right + 8) y = Math.min(y, help.top - h - 8);
     if (x < stats.right + 8) y = Math.max(y, stats.bottom + 8);
     if (x + w > compass.left - 8) y = Math.min(y, compass.top - h - 8);
     card.style.left = x + 'px'; card.style.top = y + 'px';
@@ -250,7 +255,7 @@ const Hud = (function () {
     setText(el.target, 'target', aimHit);
     const con = S.mode === 'play' ? Player.nearConsole() : null;
     const what = (c) => { const all = World.bodies.filter((b) => b.mech && b.mech.panels.includes(c)), b = all[0]; return all.length > 1 ? ' of ' + all.map((q) => q.name).join(' and ') : b ? ' of the ' + b.name : (World.portals.some((e) => e.panel === c) ? ' of the far portal' : c.console.gravity ? ': which way is down' : ''); };
-    const blk = S.mode === 'play' && !con && !S.carrying ? World.blockNear(Player.centreOf(player)) : null;
+    const blk = S.mode === 'play' && !con && !S.carrying ? Player.nearBlock() : null;
     setText(el.prompt, 'prompt', S.engaged ? 'E  let go   ·   K L   J Ø   I M   W S   push the marker'
       : con ? 'E  take the controls' + what(con)
       : S.carrying ? 'E  put the ' + S.carrying.name + ' down'

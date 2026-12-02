@@ -91,7 +91,7 @@ float sdWdVault(vec4 q, vec4 h, float t, float lo){
       { shape: 'box', at: [0, 0, 2.64, 3.25], P: [L, L, 0.04, 0.05], look: 'metal', col: 'steel', name: 'lip' },
       // on the z- wall: the vault (thin walls, a roof over the beacon's end) and its lid, which is a lift
       { shape: 'wd-vault', at: [0, 0, -3.8, 0.975], P: [1.3, 1.3, 1.2, 2.325, 0.15, -0.375], look: 'metal', col: 'hull', name: 'vault' },
-      { shape: 'box', at: [0, 0, -2.675, 1.875], P: [1.13, 1.13, 0.075, 1.255], col: 'glow', name: 'lid', gate: { when: 'a', by: [0, 0, -1.85, 0], time: 1.2 } },
+      { shape: 'box', at: [0, 0, -2.675, 1.875], P: [1.13, 1.13, 0.075, 1.255], col: 'glow', name: 'lid', gate: { when: 'a', by: [0, 0, -2.20, 0], time: 1.2 } },
       sphere('floor', [0, 1.5, 0, -4.45]),
       sphere('east', [4.45, 0, 0, 1.5]), sphere('west', [-4.45, 0, 0, 1.5]),
       sphere('south', [0, -4.45, 0, 1.5]), sphere('north', [0, 4.45, 0, 1.5]),

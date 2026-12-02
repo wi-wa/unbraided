@@ -5,7 +5,7 @@
   const labels = [
     ["Welcome", "[W] and [S] walk, [A] and [D] step sideways, [Space] jumps. Click the picture and your mouse turns you too ([Esc] lets it go). The gold light at the end of this path is the goal of every level. Nothing here can hurt you: walk on, and stop at each sign."],
     ["Four directions", "This world has four directions at right angles: x (red), y (green), z (blue) and w (gold, which is up). A screen holds only three, so you always see a 3D slice of the world and one direction is hidden. Here it is z: its arrow points straight out of your slice, so all you see of it is a dot."],
-    ["A hypersphere", "A hypersphere: every point 1.3 m from its centre, in all four directions. Your slice cuts it in a ball. It drifts to and fro along z, the hidden direction, so the ball swells, shrinks and vanishes. It never changes size: the slice just cuts it nearer to or farther from its middle. In this game, a thing that vanishes has usually just left your slice."],
+    ["A hypersphere", "Every point of this hypersphere is 1.3 m from its centre. It drifts along z. Your slice cuts it in a ball that swells, shrinks and vanishes. Step on the round button beside a show to stop it in its first pose, and again to start it."],
     ["The hidden direction", "[K] and [L] turn you left and right. [J] and [Ø] turn you toward the hidden direction (−z and +z here); moving the mouse up and down does the same. Hold [Ø] for a quarter turn: the path seems to vanish, and lanterns that were beside you all along appear in a row. Hold [J] to turn back. Let go near a quarter turn and you settle onto it."],
     ["Which way you face", "The panel at the top right gives the way you face as amounts of x, y and z. The globe at the bottom right shows it as a dot. The faint circle on it is the headings inside your slice ([K] and [L] slide the dot round it); [J] and [Ø] move the dot off it. [A] and [D] mark where a sidestep takes you."],
     ["Looking up and down", "[I] and [M], or the scroll wheel, tilt your eyes up and down. That only moves your gaze: unlike [J] and [Ø] it never changes your slice, so nothing comes or goes. Look up at the tower."],
@@ -13,21 +13,38 @@
     ["Turning in a plane", "In 3D you turn about an axis. In 4D you turn in a plane, and there are six: xy, xz, xw, yz, yw, zw. Two planes at right angles, like xy and zw, can turn at once without disturbing each other. This duocylinder does both: a double rotation, which has no 3D version."],
     ["Order matters", "Turns do not commute. These two started alike. The left one turned a quarter in xy and then a quarter in xz; the right one made the same two turns the other way round. They end up facing differently. Try it yourself: press [L], [Ø], [K]. You face the way you did, but your right hand now points where the hidden direction was."],
     ["A way round", "In 4D two linked rings can come apart without breaking. One steps aside into the hidden direction, passes the other, and steps back. You see it vanish and come back on the far side. Walls work the same way: a wall that does not reach along the hidden direction is only a wall in your slice."],
-    ["The exponential", "The graph of the complex function e^z: above each z = a + bi, the point (a, b, Re e^z, Im e^z). It is a surface in four dimensions, so your slice cuts it in a curve. The graph drifts through the hidden direction, which here stands for Im e^z, so you see in turn the curve where Im e^z takes each value. The colour gives b, the angle of e^z."],
+    ["The exponential", "Write z = a + bi. The height gives the real part of eᶻ and the hidden direction gives its imaginary part. As the graph drifts, your slice traces curves of constant imaginary part. Colour follows the angle b."],
     ["A quadric", "Follow the narrow waist of this surface. As the hidden coordinate changes, the waist pinches down to a point. At that instant you see two cones meeting tip to tip. A moment later there is clear air between two separate sheets."],
     ["A quartic", "Each coordinate appears to the fourth power in this equation. Watch the openings between its curved lobes. Changing the hidden coordinate changes the value the other three must add up to. A tunnel can narrow to a point and close while the whole shape stays still."],
     ["A complex curve", "Here two complex numbers obey the equation v² = u³ − u. Most choices of u give two opposite values of v. At three special points those values meet. Your slice holds one part of v fixed, picking out winding curves that change as the surface drifts."],
     ["The projective plane", "Imagine pairing every point on a sphere with the point directly opposite. Each pair gives just one point on this surface. It fits in four dimensions without crossing itself. As it moves through your slice, you see curves traced by the pairs that share one hidden coordinate."],
     ["That's the lot", "[E] picks things up, sets them down and takes hold of machines. [R] starts a level again, [P] pauses, [H] hides the panels. Every level from here is a puzzle built round one idea, and the panel at the top left gives a first hint. Step into the light."],
   ];
+  const equations = [
+    'w = eᶻ,  z, w ∈ ℂ', 'x² + y² + z² − w² = 0.45',
+    'Σᵢ (qᵢ⁴ − 1.4qᵢ²) + 0.9 = 0', 'v² = u³ − u,  u, v ∈ ℂ',
+    '(a²−b², 2ab, ac, bc),  (a,b,c) ∈ S²'
+  ];
   const signs = labels.map(([title, text], i) => {
-    const side = i % 2 ? 1 : -1;
-    return { at: [3 + 11 * i, 1.7 * side, 0], face: [0, -side, 0], title, text };
+    const gallery = i >= 10 && i < 15;
+    const side = gallery || i % 2 ? 1 : -1;
+    const x = gallery ? 73 + (i - 10) * 2.9 : i === 15 ? 91.5 : 3 + 7 * i;
+    return { at: [x, 1.7 * side, 0], face: [0, -side, 0], title, text, eq: equations[i - 10] };
   });
   const bodies = [], quarter = Math.PI / 2;
+  const shows = new Map(), plates = [];
   function exhibit(n, shape, P, col, offset = [0, 0, 0, 0], extra = {}) {
-    const s = signs[n - 1], at = [s.at[0], -3.8 * s.face[1], 0, 2.2];
+    const s = signs[n - 1], at = [s.at[0], n >= 11 ? 6.9 : -3.8 * s.face[1], 0, 2.2];
     const scale = [2, 5, 8, 9, 10].includes(n) ? 1.4 : 1;
+    if (extra.drive) {
+      if (!shows.has(n)) {
+        const id = 'show-' + n;
+        shows.set(n, { id, t: 0 });
+        plates.push({ id, at: [s.at[0], -s.face[1] * 0.95, 0, 0], r: 0.45, only: 'player', toggle: true, col: 'mustard' });
+      }
+      const clock = shows.get(n), drive = extra.drive;
+      extra = { ...extra, drive: b => drive(b, clock) };
+    }
     bodies.push({ shape, P: P.map(v => v * scale), col, name: s.title, look: 'scenery', ghost: true,
       at: at.map((v, i) => v + scale * offset[i]), ...extra });
   }
@@ -39,7 +56,7 @@
     axis[i] = 1.38;
     exhibit(2, 'cone', [0.16, 0.19], col, axis, { rot: i === 3 ? [] : [[i, 3, -quarter]] });
   }
-  const drift = (a, period) => ({ move: { by: [0, 0, a, 0], period, phase: 0 } });
+  const drift = (a, period) => ({ drive: (b, { t }) => { b.c[2] = b.c0[2] + a * Math.sin(t * 2 * Math.PI / period); } });
   exhibit(3, 'glome', [1.3], 'teal', undefined, drift(1.6, 10));
   for (const z of [-5, -2.5, 2.5, 5])
     exhibit(4, 'glome', [0.32], 'mustard', [3, -3.8, z, -0.6], { look: 'sun' });
@@ -48,7 +65,7 @@
   exhibit(5, 'glome', [0.16], 'coral', [1.18, 0, 0, 0]);
   for (let i = 0; i < 9; i++)
     exhibit(6, 'sphn', [1.05 - 0.075 * i, 0.23], i % 2 ? 'teal' : 'mustard', [0, 0, 0, i - 1.7]);
-  exhibit(7, 'tess', Array(4).fill(0.9), ['violet', 'rose'], undefined, { spin: [[0, 2, Math.PI / 8]] });
+  exhibit(7, 'tess', Array(4).fill(0.9), ['violet', 'rose'], undefined, { drive: (b, { t }) => { b.R = M4.mul(M4.rot(0, 2, t * Math.PI / 8), b.R0); } });
   // Tilt its circular faces away from both rotation planes so the motion shows.
   exhibit(8, 'duo', [1, 0.72], ['mint', 'teal'], undefined, { rot: [[0, 2, 0.6]],
     drive: (b, { t }) => { b.R = M4.mul(M4.rot(0, 1, 0.5*t), M4.mul(M4.rot(2, 3, 0.7*t), b.R0)); } });
@@ -74,17 +91,18 @@
   // Clip each surface to a ball. Evaluate the residual inside that ball, where
   // its derivative is bounded, and use the sphere distance everywhere outside.
   function surface(n, name, radius, sd, glsl, col, amplitude) {
-    World.addShape(name, { br: () => 1.4 * radius,
+    const scale = 1 / radius;
+    World.addShape(name, { br: () => 1,
       sd: (point) => {
-        const p = point.map(v => v / 1.4);
+        const p = point.map(v => v / scale);
         const d = Math.hypot(...p), q = p.map(v => v * Math.min(1, radius / (d || 1)));
-        return 1.4 * Math.max(d - radius, sd(q));
+        return scale * Math.max(d - radius, sd(q));
       },
-      gl: () => '1.4*' + name + '(q/1.4)',
+      gl: () => scale + '*' + name + '(q/' + scale + ')',
       glsl: 'float ' + name + '(vec4 p){float d=length(p);vec4 q=p*min(1.,' + radius.toFixed(3) +
         '/max(d,.001));float f;' + glsl + 'return max(d-' + radius.toFixed(3) + ',f);}'
     });
-    exhibit(n, name, [], col, undefined, { ...drift(1.4 * amplitude, 14), look: n === 11 ? 'argument' : 'scenery' });
+    exhibit(n, name, [], col, undefined, { ...drift(scale * amplitude, 14), look: n === 11 ? 'argument' : 'scenery' });
   }
   surface(11, 'expGraph', 2.05, ([x,y,z,w]) => {
     const r = Math.exp(Math.min(x, 0.8)) * 0.7;
@@ -105,20 +123,24 @@
     return Math.max(r-1, Math.abs(c*c+d*d-r*(1-r))/3,
       Math.hypot(c*c-d*d-(1-r)*a, 2*c*d-(1-r)*b)/4)*1.6-0.045;
   }, 'q/=1.6;float r=length(q.xy),c=q.z,d0=q.w;f=1.6*max(r-1.,max(abs(dot(q.zw,q.zw)-r*(1.-r))/3.,length(vec2(c*c-d0*d0,2.*c*d0)-(1.-r)*q.xy)/4.))-.045;', 'sky', 0.7);
-  level({ id: 'the-walk', zone: 0, name: 'The Walk', signs, bodies,
+  level({ id: 'the-walk', zone: 0, name: 'The Walk', signs, bodies, plates,
+    reset() { for (const show of shows.values()) show.t = 0; },
+    tick({ dt, World }) {
+      for (const show of shows.values()) show.t = World.plate(show.id).on ? 0 : show.t + dt;
+    },
     hint: 'Walk along the path and stop at the signs. Nothing here can go wrong.',
     lesson: 'Turning toward the hidden direction brings a different slice into view.',
-    start: { at: [0, 0, 0], pitch: 0 }, goal: [172, 0, 0], shard: [39, 0, 6, 0.6],
+    start: { at: [0, 0, 0], pitch: 0 }, goal: [95, 0, 0], shard: [27, 0, 6, 0.6],
     pieces: [
-      { c: [85, 0, 0], h: [120, 48, 48], top: -0.05, look: 'meadow' },
+      { c: [47.5, 0, 0], h: [80, 48, 48], top: -0.05, look: 'meadow' },
       // Hedges at the meadow boundary keep even a long detour on safe ground.
       ...[0, 1, 2].flatMap(axis => [-1, 1].map(side => {
-        const c = [85, 0, 0], h = [120, 48, 48];
+        const c = [47.5, 0, 0], h = [80, 48, 48];
         c[axis] += side * (h[axis] - 0.15); h[axis] = 0.15;
         return { c, h, top: 1.85, bottom: -0.1, look: 'meadow', col: 'moss' };
       })),
-      { c: [85, 0, 0], h: [90, 1.2, 0.5], top: 0, look: 'stone', col: 'cream' },
-      ...[-1.25, 1.25].map(y => ({ c: [85,y,0], h: [90,0.05,0.5], top: 0.06, look: 'stone', col: 'sand' }))
+      { c: [47.5, 0, 0], h: [52.5, 1.2, 0.5], top: 0, look: 'stone', col: 'cream' },
+      ...[-1.25, 1.25].map(y => ({ c: [47.5,y,0], h: [52.5,0.05,0.5], top: 0.06, look: 'stone', col: 'sand' }))
     ]
   });
 })();

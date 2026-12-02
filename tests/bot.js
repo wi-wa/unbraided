@@ -44,7 +44,7 @@ module.exports = `
     return dot(p.F, T) >= tol;
   };
   // let go, let any settling onto an axis finish, then tap (one frame at a time: a tap never settles) until facing d (or dirFn())
-  B.trim = (d, max = 120) => {
+  B.trim = (d, max = 360) => {
     B.release(); B.step();
     for (let i = 0; i < 12 && [p.turn1, p.turn2, p.turn3].some((s) => s.snap); i++) B.step();
     for (let i = 0; i < max && playing(); i++) {
@@ -61,7 +61,7 @@ module.exports = `
     if (l < 1e-6) return 1;
     const f = dot(p.F, t) / l, r = dot(p.R, t) / l, a = dot(p.A, t) / l;
     // each plane on its own, to within one frame of turning (turns no longer click onto axes while held)
-    const tol = 0.012;
+    const tol = 0.006;       // one fresh tap at the slow end of the key ramp
     if (Math.abs(r) > tol || (f < 0 && Math.abs(a) <= tol)) K[r >= 0 ? 'KeyL' : 'KeyK'] = true;
     if (Math.abs(a) > tol) K[a > 0 ? 'Semicolon' : 'KeyJ'] = true;
     return f;

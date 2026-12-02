@@ -17,10 +17,10 @@
   // 5. the catwalk home
   res.push(B.goto([14, 0, 7.6, 0], 0.3), B.goto([12.6, 0, 7.6, 0], 0.2), B.goto([-1.6, 0, 7.6, 0], 0.3, 1500), B.goto([-1.6, 0, 6.6, 0], 0.2), B.goto([-1.6, 0, 0.6, 0], 0.3), B.goto([0.3, -0.45, 0, 0], 0.15));
   // 6. on the lift, facing +y, set the block on its block plate: up it goes
-  res.push(B.face(Y, 0.999)); E(); res.push(!g.S.carrying, B.wait(() => gate('lift') > 0.99, 400)); note('lift up');
+  res.push(B.trim(Y)); E(); res.push(!g.S.carrying, B.wait(() => gate('lift') > 0.99, 400)); note('lift up');
   // 7-8. take the block again and walk off the edge: through the violet pair, into the mint pit, high along z onto the tower
-  E(); res.push(!!g.S.carrying, B.face(X, 0.999), leap(() => p.pos[2] > 19 && p.pos[3] > -0.5, 900), !!g.S.carrying); note('on the tower');
+  E(); res.push(!!g.S.carrying, B.trim(X), leap(() => p.pos[2] > 19 && p.pos[3] > -0.5, 900), !!g.S.carrying); note('on the tower');
   // 9. the block on the gold plate; over the bridge to the beacon
-  res.push(B.goto([14, -0.9, 24.05, 0], 0.15), B.face(Z, 0.999)); E(); res.push(!g.S.carrying, B.wait(() => gate('bridge') > 0.99, 300));
+  res.push(B.goto([14, -0.9, 24.05, 0], 0.15), B.trim(Z)); E(); res.push(!g.S.carrying, B.wait(() => gate('bridge') > 0.99, 300));
   res.push(B.goto(W.goal, 0.4, 900)); note('beacon');
   return res; }

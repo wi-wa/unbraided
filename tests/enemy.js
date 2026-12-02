@@ -11,7 +11,8 @@ const { open, fail } = require('./harness');
       }
       if (!g.S.check || g.S.falls) throw Error('Could not reach the checkpoint safely');
       const checkpoint = g.S.check.plate.c.slice(), enemy = W.enemies[0];
-      B.goto([enemy.c0[0],1.55,0.3,0], 0.1, 900);
+      const target = [enemy.c0[0], 1.55, 0.3, 0];
+      B.follow(() => sub(target, p.pos), () => g.S.falls > 0 || len(sub(target, p.pos)) < 0.1, 900);
       B.wait(() => g.S.falls > 0, 1200);
       return g.S.falls === 1 && g.S.why === 'caught' && len(sub(p.pos,checkpoint)) < 0.25;
     });

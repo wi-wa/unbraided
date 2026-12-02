@@ -199,9 +199,9 @@
       pylon(9.7, -7.6, 0, -0.2, 5), pylon(10, 0, -7.0, -0.2, 5),
       pylon(17.6, 0.6, 0, -0.2), collar(17.6, 0.6, 0, -1.2),
       // a gateway where the violet bridge leaves the lamp deck (the beam passes under the lintel)
-      { c: [3.8, 1.38, 0], h: [0.08, 0.08, 0.08], top: 1.8, bottom: 0, col: 'navy' },
-      { c: [3.8, -1.38, 0], h: [0.08, 0.08, 0.08], top: 1.8, bottom: 0, col: 'navy' },
-      { c: [3.8, 0, 0], h: [0.08, 1.46, 0.08], top: 1.92, thick: 0.12, col: 'coral' },
+      { c: [3.8, 1.38, 0], h: [0.08, 0.08, 0.08], top: 2.12, bottom: 0, col: 'navy' },
+      { c: [3.8, -1.38, 0], h: [0.08, 0.08, 0.08], top: 2.12, bottom: 0, col: 'navy' },
+      { c: [3.8, 0, 0], h: [0.08, 1.46, 0.08], top: 2.24, thick: 0.12, col: 'coral' },
     ],
     bodies: [
       { shape: 'glome', at: LAMP, P: [LENS_R], look: 'sun', name: 'lamp' },

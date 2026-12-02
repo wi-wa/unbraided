@@ -204,7 +204,7 @@
     Player.buildFigure();
     fd.time = S.time;
     fd.camPos.set(cam.pos); fd.camF.set(cam.L); fd.camR.set(cam.R); fd.camU.set(cam.U); fd.camA.set(cam.A);
-    fd.plC.set(V4.madd(p.pos, p.U, 0.8));
+    fd.plC.set(Player.centreOf(p));
     fd.plF.set(p.F); fd.plR.set(p.R); fd.plU.set(p.U);
     fd.goal.set(World.goal); fd.goalUp.set(World.goalUp);
     const cons = World.consoles;

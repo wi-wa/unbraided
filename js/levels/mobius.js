@@ -163,9 +163,9 @@ ${GL_ALONG}
       { shape: 'box', at: [-2.2, 0, 2.6, MID], P: [0.5, 1.1, 0.8, 0.05], col: 'pink', gate: { when: 'q', by: [0, 0, 1.9, 0] }, name: 'shutter' },
 
       // on top: the violet gate across the band, in its frame
-      { shape: 'box', at: [2.6, 0, 0, TOP + 0.85], P: [0.06, WIDE, HZ, 0.85], col: 'violet', gate: { when: 'v', by: [0, 0, 0, 1.95] }, name: 'gate' },
-      { shape: 'box', at: [2.6, WIDE + 0.1, 0, TOP + 1.85], P: [0.1, 0.1, HZ, 1.85], look: 'metal', col: 'hull', name: 'gate frame' },
-      { shape: 'box', at: [2.6, -WIDE - 0.1, 0, TOP + 1.85], P: [0.1, 0.1, HZ, 1.85], look: 'metal', col: 'hull', name: 'gate frame' },
+      { shape: 'box', at: [2.6, 0, 0, TOP + 0.85], P: [0.06, WIDE, HZ, 0.85], col: 'violet', gate: { when: 'v', by: [0, 0, 2.4, 0] }, name: 'gate' },
+      { shape: 'box', at: [2.6, WIDE + 0.1, 0, TOP + 0.95], P: [0.1, 0.1, HZ, 0.95], look: 'metal', col: 'hull', name: 'gate frame' },
+      { shape: 'box', at: [2.6, -WIDE - 0.1, 0, TOP + 0.95], P: [0.1, 0.1, HZ, 0.95], look: 'metal', col: 'hull', name: 'gate frame' },
 
       // underneath: the grille across the band
       grille([-1.4, 0, 0, UND - 0.8], [0.04, WIDE, HZ, 0.8], 1.5),

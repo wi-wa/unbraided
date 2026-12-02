@@ -22,7 +22,7 @@ const Player = (function () {
   const MOUSE_HOLD = 0.12;                 // s: a mouse gesture counts as a held key until it has been still this long
   const JUMP = 4.2, JUMP_BOOST = 12, JUMP_HOLD = 0.16;
   const FEET_R = 0.28;                     // the ball you stand on
-  const CENTRE = 0.8;                      // height of your middle above your feet
+  const CENTRE = 0.96;                      // height of your middle above your feet
   const GROUND_ACC = 16, FRICTION = 14;    // m/s^2: how hard your feet can push, and brake
   const AIR_ACC = 5;                       // m/s^2 of steering while falling
   const THRUST = 4;                        // m/s^2 from the suit jets when weightless
@@ -31,7 +31,7 @@ const Player = (function () {
   const ALIGN_STICK = 16, ALIGN_GROUND = 6, ALIGN_AIR = 2.5;   // rad/s: how fast "up" swings round
   const COYOTE = 0.10, JUMP_BUFFER = 0.12; // seconds of forgiveness around a jump
   const GOAL_R = 0.85;
-  const EYE_H = 1.42, EYE_F = 0.18;        // where your eyes are: above your feet, and ahead of your middle
+  const EYE_H = 1.704, EYE_F = 0.18;        // where your eyes are: above your feet, and ahead of your middle
 
   /** Put the player at the level's start, empty-handed. */
   function placeAtStart() {
@@ -133,7 +133,13 @@ const Player = (function () {
     m.x = m.y = m.wheel = 0;
     return [held('KeyL') - held('KeyK'), held('Semicolon') - held('KeyJ'), held('KeyI') - held('KeyM')].map((k, i) => {
       const h = p.mouseHold[i];
-      if (k) { h.t = 0; return { dir: k, step: null }; }
+      if (k) {
+        const age = h.key === k ? h.age : 0, ramp = Math.min(dt, 0.30 - age);
+        h.key = k; h.age = age + ramp; h.t = 0;
+        const gain = ramp * (0.25 + 0.75 * (age + ramp / 2) / 0.30) + dt - ramp;
+        return { dir: k, step: null, duration: 1.5 * gain };
+      }
+      h.key = 0;
       if (amt[i]) { h.t = MOUSE_HOLD; h.dir = Math.sign(amt[i]); return { dir: h.dir, step: Math.abs(amt[i]) }; }
       if (h.t > 0) { h.t -= dt; return { dir: h.dir, step: 0 }; }
       return { dir: 0, step: 0 };
@@ -143,7 +149,7 @@ const Player = (function () {
   function updateTurning(dt) {
     const p = player;
     const [c1, c2, c3] = controls(dt), t1 = c1.dir, t2 = c2.dir, t3 = c3.dir;
-    const step = (c, rate) => (c.step === null ? rate * dt : c.step);
+    const step = (c, rate) => (c.step === null ? rate * (c.duration ?? dt) : c.step);
     let clicked = false;
 
     if (S.engaged) {
@@ -195,19 +201,20 @@ const Player = (function () {
     }
     return best;
   }
+  function nearBlock() { return World.blockNear(holdPoint(0, 0.8)); }
   function toggleEngage() {
     if (S.engaged) { if (S.engaged.console.snap) S.engaged.marker = World.nearAxis(S.engaged.marker); S.engaged = null; Sfx.engage(); return; }
     const c = nearConsole();
     // empty-handed by a sphere and a block at once, E takes whichever is nearer
-    const nb = !S.carrying && c ? World.blockNear(centreOf(player)) : null;
-    const blockFirst = nb && V4.dist(centreOf(player), nb.c) - nb.P[0] < V4.dist(centreOf(player), c.c) - c.P[0];
+    const nb = !S.carrying && c ? nearBlock() : null;
+    const blockFirst = nb && V4.dist(holdPoint(0, 0.8), nb.c) - nb.P[0] < V4.dist(centreOf(player), c.c) - c.P[0];
     if (c && !blockFirst && (player.grounded || player.attached)) { S.engaged = c; Sfx.engage(); return; }
     // nothing to steer: E picks a block up, or sets down the one you are carrying
     if (S.carrying) {
       const to = holdPoint(0.95, 0.55), clear = S.carrying.hoop || !throughWall(holdPoint(0.62, 0.95), to, null);
       if (clear && World.putDown(S.carrying, to, player.U)) { S.carrying = null; Sfx.put(); } else Sfx.nope();
     } else {
-      const b = World.blockNear(centreOf(player));
+      const b = nearBlock();
       if (b && (b.hoop || !throughWall(V4.madd(b.c, player.U, b.P[0]), b.c, b))) { World.pickUp(b); S.carrying = b; carryBlock(); Sfx.pick(); }
       else if (b) Sfx.nope();
     }
@@ -286,7 +293,7 @@ const Player = (function () {
     const wasGrounded = p.grounded, wasOn = p.attached;
     p.grounded = false; p.ground = null;
     let under = null;                      // what the ball at your feet is touching, if anything
-    for (const [hgt, r] of [[FEET_R, FEET_R], [0.85, 0.27], [1.30, 0.25]]) {
+    for (const [hgt, r] of [[FEET_R, FEET_R], [0.70, 0.27], [1.15, 0.27], [1.61, 0.25]]) {
       const c = V4.madd(p.pos, p.U, hgt);
       if (World.inThroat(c)) continue;
       const feet = hgt === FEET_R;
@@ -450,8 +457,8 @@ const Player = (function () {
      hyperplane, which is exactly the slice the camera shows. */
   function buildFigure() {
     const p = player, F = p.F, R = p.R, U = p.U;
-    const off = (b, f, r, u) => [b[0] + F[0] * f + R[0] * r + U[0] * u, b[1] + F[1] * f + R[1] * r + U[1] * u,
-      b[2] + F[2] * f + R[2] * r + U[2] * u, b[3] + F[3] * f + R[3] * r + U[3] * u];
+    const off = (b, f, r, height) => { const u = 1.2 * height; return [b[0] + F[0] * f + R[0] * r + U[0] * u, b[1] + F[1] * f + R[1] * r + U[1] * u,
+      b[2] + F[2] * f + R[2] * r + U[2] * u, b[3] + F[3] * f + R[3] * r + U[3] * u]; };
     const walk = clamp((p.walkSpeed || 0) / WALK, 0, 1);
     const dir = p.walkDir || 1;
     const air = p.air, ph = p.phase;
@@ -507,6 +514,6 @@ const Player = (function () {
 
   return {
     place: placeAtStart, tidy, update: updatePlayer, atGoal: checkGoal, updateCamera, buildFigure, caps: { capA, capB, capR },
-    toggleEngage, nearConsole, carryBlock, centreOf, adrift,
+    toggleEngage, nearConsole, nearBlock, carryBlock, centreOf, adrift,
   };
 })();

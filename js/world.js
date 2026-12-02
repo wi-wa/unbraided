@@ -183,7 +183,7 @@ const World = (function () {
   let quarry = null;
   function moveHunter(b, dt) {
     if (!dt || !quarry) return;
-    const k = b.data.axis, eye = V4.madd(quarry.pos, quarry.U, 0.8);
+    const k = b.data.axis, eye = V4.madd(quarry.pos, quarry.U, 0.96);
     const hunt = abs(eye[k]-b.c0[k]) < 0.5 && V4.dist(eye,b.c) < 9;
     b.data.hunting = hunt;
     b.data.idle = hunt ? 0 : b.data.idle + dt;
@@ -206,8 +206,8 @@ const World = (function () {
   function caught(p) {
     for (const b of enemies) {
       const d = V4.sub(b.c,p.pos);
-      if (b.name === 'hunter' && abs(V4.madd(p.pos,p.U,0.8)[b.data.axis]-b.c[b.data.axis]) >= 0.5) continue;
-      if (V4.len(V4.madd(d,p.U,-clamp(V4.dot(d,p.U),0.12,1.55))) < 0.53) return 'caught';
+      if (b.name === 'hunter' && abs(V4.madd(p.pos,p.U,0.96)[b.data.axis]-b.c[b.data.axis]) >= 0.5) continue;
+      if (V4.len(V4.madd(d,p.U,-clamp(V4.dot(d,p.U),0.12,1.86))) < 0.53) return 'caught';
     }
     return '';
   }
@@ -242,14 +242,14 @@ const World = (function () {
     signs = [];
     for (const sign of def.signs || []) {
       const at = sign.at.concat(0).slice(0, 4), face = V4.norm(sign.face.concat(0));
-      const up = sign.up || UPW, centre = V4.madd(at, up, 1.75);
+      const up = sign.up || UPW, centre = V4.madd(at, up, 0.9);
       signs.push({ ...sign, centre });
       const [, , depth, width] = completeBasis([face, up]);
       const frame = Math.abs(face[1]) === 1 && up === UPW ? undefined : [width, face, depth, up];
-      specs.push({ shape: 'box', name: 'post', at: V4.madd(at, up, 0.68), frame,
-        P: [0.06, 0.06, 0.3, 0.68], col: 'slate', look: 'stone' });
+      specs.push({ shape: 'box', name: 'post', at: V4.madd(at, up, 0.35), frame,
+        P: [0.06, 0.06, 0.3, 0.35], col: 'slate', look: 'stone' });
       specs.push({ shape: 'box', name: sign.title, at: centre, frame,
-        P: [0.6, 0.045, 0.3, 0.4], col: ['cream', 'ink'], look: 'sign' });
+        P: [0.6, 0.045, 0.3, 0.2], col: ['cream', 'ink'], look: 'sign' });
     }
     const addPlate = (d) => {
       // a plate is a low disc (a 3-ball of floor, a few centimetres high) lying on the ground at `at`

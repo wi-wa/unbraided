@@ -75,7 +75,7 @@
    blocks   { at [x, y, z, w], size, col, key: true (a key, which has a handedness), frame, up }
               E picks one up and sets it down. It weighs plates and can be stood on.
    portals  pairs { a: { at, n, up }, b: { at, n, up, aim: console id }, r }: n is the way the face looks
-   signs    { at: [x,y,z] or [x,y,z,w] (foot of post), face: [dx,dy,dz] toward reader, title, text }
+   signs    { at: [x,y,z] or [x,y,z,w] (foot of post), face: [dx,dy,dz] toward reader, title, text, optional eq }
             On a curved surface, up sets the post direction. Nearby signs show their text in the HUD. Write a key as [Space] or [K].
    enemies  { kind: 'drifter', at: centre, plane: [two perpendicular unit vectors], radius, speed, phase }
             A slow circular patrol. Its dotted track is visible through the slice.

@@ -38,7 +38,7 @@
     name: 'Aim',
     hint: 'Fall into the ring below the deck and you leave the far ring at the speed you fell in, along wherever its sphere\'s marker points; the numbers top right are the marker while you hold it. A throw goes furthest when it points as much up as out. The gold lift rises only with you and the block both on it. The mint lift brings you up from the yard.',
     lesson: 'A direction in four dimensions is four numbers. The first island needed y and as much w; the beacon needed x and z equally, as much w as both together, and a fall twice as long. Where you land is the marker and the height you fall from, and nothing else.',
-    signs: [{ at: [-2.3,1.05,0], face: [0,-1,0], title: 'Aiming a ring',
+    signs: [{ at: [-2.65,1.05,0], face: [0,-1,0], title: 'Aiming a ring',
       text: 'Take the sphere with [E]. While you hold it, the heading panel shows its marker. Turn the marker and watch the far ring turn with it. Press [E] again to let go.' }],
     start: { at: [-3.0, 0, 0] },
     goal: [19.7, 0, 10.7],

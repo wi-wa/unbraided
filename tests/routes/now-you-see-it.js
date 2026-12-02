@@ -16,6 +16,7 @@
   res.push(turn(neg(Z))); note('facing -z: the other runs into the beacon slice');
   res.push(turn(Z));
   // board the +z lift
+  res.push(B.wait(() => L1.c[2] > 8, 1000));  // board at the beginning of its next stop
   res.push(B.wait(at(L1, 6.5), 1200), B.goto([10.6, 2.1, 6.5, 0], 0.3, 300));
   // 4. the crate
   res.push(B.wait(at(L1, 13.0), 900), B.goto([10.6, 2.1, 14.6, 0], 0.15, 300)); E(); res.push(!!g.S.carrying);

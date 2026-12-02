@@ -37,9 +37,9 @@
       // the start deck, and the gold lift that is its east end (two posts and a lintel show how high it goes)
       { c: [-1.9, 0, 0], h: [1.5, 1.0, 1.0], top: 0, thick: 0.2, col: 'steel' },
       { c: [0.3, 0, 0], h: [0.7, 1.0, 1.0], top: 0, thick: 0.2, col: 'mustard', name: 'lift', gate: { when: ['lb', 'lr'], by: [0, 0, 0, 3.0], time: 3 } },
-      { c: [-0.48, 1.12, 0], h: [0.07, 0.07, 0.07], top: 4.9, bottom: -0.2, col: 'navy' },
-      { c: [-0.48, -1.12, 0], h: [0.07, 0.07, 0.07], top: 4.9, bottom: -0.2, col: 'navy' },
-      { c: [-0.48, 0, 0], h: [0.09, 1.2, 0.09], top: 5.05, thick: 0.15, col: 'mustard' },
+      { c: [-0.48, 1.12, 0], h: [0.07, 0.07, 0.07], top: 5.25, bottom: -0.2, col: 'navy' },
+      { c: [-0.48, -1.12, 0], h: [0.07, 0.07, 0.07], top: 5.25, bottom: -0.2, col: 'navy' },
+      { c: [-0.48, 0, 0], h: [0.09, 1.2, 0.09], top: 5.40, thick: 0.15, col: 'mustard' },
       pylon(-1.9, 0, 0, -0.2), collar(-1.9, 0, 0, -1.4),
       // the violet pair: a collar of rails round the ring in the floor, a frame behind the one in the air
       { c: [2.6, 1.5, 0], h: [1.5, 0.06, 0.06], top: -2.9, thick: 0.12, col: 'violet' },
