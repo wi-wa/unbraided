@@ -85,7 +85,7 @@
     name: 'Perihelion',
     hint: 'Four ellipses round the star, each one\'s short ends level with the next one\'s long ends. The list top right gives each ring\'s plane, long axis first in capitals. Rings meet only on an axis both planes have: level there if they reach the same distance, so you can walk across, and otherwise you can only drop. Each sphere holds two rings and swaps two axes in both: p is here, q and r are in the two rooms of the tower on +x. You walk into a room only off a ring end at its height, running the way it opens. The beacon hangs where ring 4\'s short end passes +z.',
     lesson: 'A ring\'s ends are where it docks and where it crosses its neighbours, and a quarter turn in its own plane swaps them. Each room let you turn the rings around you, and the last sphere went round a triangle so that ring 3 came back to the room while ring 4 turned its short end to the beacon.',
-    gravity: { type: 'wells' }, boom: 18,
+    gravity: { type: 'wells' },
     start: { at: [-0.4, -PAD, -1.0, 0], up: [0, -1, 0, 0], F: [1, 0, 0, 0], pitch: -0.6 },
     goal: [0, 0, 5.0, 0], goalUp: Z,
     // the beacon hangs in space where ring 4's short end passes; the engine drops a goal onto whatever is under it

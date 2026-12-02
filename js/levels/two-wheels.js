@@ -90,7 +90,6 @@
     hint: 'Two ellipses turn about one star. Each reaches further along its long axis than its short one, and the list top right names its long axis first, in capitals. Where both rings have an axis they meet on it: level if they reach the same distance there, so you can walk across, and otherwise one passes over the other and you can only drop. The sphere holds both rings: push its marker from one axis to another and both rings swap those two axes. The block is in the little hut at +w, which opens only along x. The station is on +z; its plate wants the block.',
     lesson: 'An ellipse has a long end and a short end, and a quarter turn in its own plane swaps them. The marker carried the crossing with it, so to swap the other two axes it had to go once round a triangle.',
     gravity: { type: 'wells' },
-    boom: 14,
     start: { at: [-0.4, -PAD, -1.0, 0], up: [0, -1, 0, 0], F: [1, 0, 0, 0], pitch: -0.6 },
     goal: [1.65, -1.65, ST, 1.65],
     goalUp: Z,

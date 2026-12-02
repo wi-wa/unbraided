@@ -220,7 +220,7 @@ const Hud = (function () {
   let aimHit = '';
   function aimPoint() {
     const L = cam.L;
-    let t = S.firstPerson ? 0.3 : cam.boom + 0.6;
+    let t = 0.3;
     aimHit = '';
     for (let i = 0; i < 90; i++) {
       const q = V4.madd(cam.pos, L, t);

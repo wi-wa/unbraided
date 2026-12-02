@@ -25,7 +25,8 @@ const Renderer = (function () {
 
   /* Programs are compiled in the background where the browser can (KHR_parallel_shader_compile),
      so a level that brings shapes of its own does not stall while its program is built: until it is
-     ready the level is drawn with the plain program (those shapes missing for a moment). The test
+     ready only the sky is drawn, and the game holds the level (Renderer.ready). Never a level with
+     some of its shapes missing: that looks just like things turning out of your slice. The test
      harness (opts.preserve) waits for every program, so that each frame it draws is complete. */
   let parallel = null, waitAll = true, base = null;
   function build(fsSrc, label, wait) {
@@ -229,9 +230,9 @@ const Renderer = (function () {
 
     // ---- 1: the 4D scene
     bind(1, texNoise); bind(2, texTiles);
-    const use = ready(progScene) ? progScene : (ready(base) ? base : null);
+    const use = ready(progScene) ? progScene : null;
     if (!use) {
-      // nothing to draw with yet (the first program is still being built): a plain sky
+      // the level's program is still being built: a plain sky
       gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, outW, outH);
       gl.clearColor(level.zenith[0] * 0.8, level.zenith[1] * 0.8, level.zenith[2] * 0.8, 1); gl.clear(gl.COLOR_BUFFER_BIT);
       if (timing) gl.endQuery(timer.TIME_ELAPSED_EXT);
@@ -375,6 +376,8 @@ const Renderer = (function () {
 
   return {
     init, setScene, render, finish, readAux,
+    /** Is the level's own program built? (Until it is, the game holds the level.) */
+    ready: () => !!level && ready(progScene),
     get lowRes() { return [lowW, lowH]; },
     /** GPU milliseconds of a recent frame (-1: the browser does not say), and a count that goes up with each new reading */
     get gpuMs() { return gpuMs; }, get gpuSeq() { return gpuSeq; },

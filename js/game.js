@@ -24,7 +24,7 @@
 
   // ------------------------------------------------------------ input
   const GAME_KEYS = new Set(['KeyW', 'KeyS', 'KeyA', 'KeyD', 'KeyK', 'KeyL', 'KeyJ', 'Semicolon', 'KeyI', 'KeyM', 'Space',
-    'KeyE', 'KeyV', 'KeyZ', 'KeyH', 'KeyP', 'KeyQ', 'Enter', 'NumpadEnter', 'Escape', 'KeyR']);
+    'KeyE', 'KeyH', 'KeyP', 'KeyQ', 'Enter', 'NumpadEnter', 'Escape', 'KeyR']);
   // Ø sits where ";" is on a US keyboard; accept either the character or the position.
   const codeOf = (e) => (e.key === 'ø' || e.key === 'Ø' ? 'Semicolon' : e.code);
 
@@ -67,8 +67,6 @@
     if (c === 'KeyP' || c === 'Escape') setMode('pause');
     else if (c === 'KeyR') startLevel(S.level);
     else if (c === 'KeyE') Player.toggleEngage();
-    else if (c === 'KeyV') S.firstPerson = !S.firstPerson;
-    else if (c === 'KeyZ') { S.far = !S.far; S.firstPerson = false; }
     else if (c === 'KeyH') $('help').classList.toggle('hidden');
   }
 
@@ -97,7 +95,7 @@
 
   function startLevel(i) {
     loadWorld(i);
-    Object.assign(S, { level: i, levelTime: 0, falls: 0, bannerT: 0, far: !!World.level.boom, check: null });
+    Object.assign(S, { level: i, levelTime: 0, falls: 0, bannerT: 0, check: null });
     for (const c of World.consoles) c.marker = V4.norm((c.console.marker || [0, 0, 1, 0]).slice());
     World.resetMotion(0);
     Player.place();
@@ -106,7 +104,7 @@
     $('hud').classList.toggle('machines', World.consoles.length > 0);
     if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
     setMode('play');
-    Player.updateCamera(0);
+    Player.updateCamera();
     Hud.banner(`LEVEL ${i + 1}`, World.level.name);
   }
 
@@ -183,7 +181,7 @@
 
   // ------------------------------------------------------------ frame data
   const fd = {
-    time: 0, focal: FOCAL, sun: new Float32Array(SUN), hideHead: false,
+    time: 0, focal: FOCAL, sun: new Float32Array(SUN), hideHead: true,
     camPos: new Float32Array(4), camF: new Float32Array(4), camR: new Float32Array(4), camU: new Float32Array(4), camA: new Float32Array(4),
     ...Player.caps, plC: new Float32Array(4), plF: new Float32Array(4), plR: new Float32Array(4), plU: new Float32Array(4),
     goal: new Float32Array(4), goalUp: new Float32Array(4), goalOn: true, marks: new Float32Array(0), sw: new Float32Array(0), dim: 0,
@@ -193,7 +191,6 @@
     const p = player;
     Player.buildFigure();
     fd.time = S.time;
-    fd.hideHead = S.firstPerson;
     fd.camPos.set(cam.pos); fd.camF.set(cam.L); fd.camR.set(cam.R); fd.camU.set(cam.U); fd.camA.set(cam.A);
     fd.plC.set(V4.madd(p.pos, p.U, 0.8));
     fd.plF.set(p.F); fd.plR.set(p.R); fd.plU.set(p.U);
@@ -263,7 +260,7 @@
     // a carried hoop cannot go through things; if it would hold you up, it slips from your hands
     if (hoop && S.carrying === hoop && World.hoopGuard(hoop, player, hoopWas)) { World.putDown(hoop); S.carrying = null; Sfx.put(); }
     Player.carryBlock();
-    Player.updateCamera(dt);
+    Player.updateCamera();
     if (S.mode === 'play' && Player.atGoal()) win();
   }
 
@@ -274,12 +271,14 @@
     V4.rotPair(player.F, player.R, 0.16 * dt);
     V4.rotPair(player.F, player.A, 0.11 * dt);
     Player.tidy(player);
-    Player.updateCamera(dt);
+    Player.updateCamera();
   }
 
   function tick(dt) {
-    if (S.mode === 'play') update(dt);
-    else if (S.mode === 'title') attract(dt);
+    if (S.mode === 'play') {
+      // a level whose shapes are still being built for the GPU waits, under its banner, until all of it can be seen
+      if (Renderer.ready()) update(dt); else S.bannerT = Math.max(S.bannerT, 0.6);
+    } else if (S.mode === 'title') attract(dt);
     else if (S.mode === 'won') { S.time += dt; World.update(S.time, S.levelTime, 0); }
     if (S.mode !== 'title') Hud.update(dt);
     Renderer.render(frameData(), scale);
@@ -308,7 +307,7 @@
     Player.place();
     buildMenu();
     setMode('title');
-    Player.updateCamera(0.016);
+    Player.updateCamera();
     if (TEST) {
       // deterministic hooks for automated checks; the page is driven manually via __game.tick()
       window.__game = {

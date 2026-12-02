@@ -478,7 +478,7 @@ float sdPlayer(vec4 p, bool noHead){
   float d = 1e9;
   float h;
   for (int i = uZero; i < NCAP; i++) {
-    if (i == 0 && noHead) continue;
+    if (noHead && (i < 6 || i == 12)) continue;      // your own eyes see only your legs
     d = smin(d, sdSeg(p, uCapA[i], uCapB[i], h) - uCapR[i], 0.045);
   }
   return d;
@@ -1219,7 +1219,7 @@ void main(){
       {
         float ta = max(hull.x, tMin), tb = min(hull.y, tB);
         if (ta < tb) {
-          bool noHead = uHideHead > 0.5 && mode == 0 && hop == 0;
+          bool noHead = uHideHead > 0.5 && mode == 0 && hop == 0;   // (first person: head, body and arms are left out of the eye's view; they still cast a shadow, and show through a portal)
           if (mode == 1) {
             for (int s = uZero; s < 4; s++) aoD[s] = min(aoD[s], sdPlayer(ro + rd * AO_T[s], false));
           } else {
@@ -1227,7 +1227,7 @@ void main(){
             float pd = 0.03 + padA + padB * max(b, 0.0);
             vec2 sp = vec2(1e9, -1e9);
             for (int i = uZero; i < NCAP; i++) {
-              if (i == 0 && noHead) continue;
+              if (noHead && (i < 6 || i == 12)) continue;      // your own eyes see only your legs
               vec2 cs = capSpan(ro, rd, uCapA[i], uCapB[i], uCapR[i] + pd);
               if (cs.x < cs.y) sp = vec2(min(sp.x, cs.x), max(sp.y, cs.y));
             }

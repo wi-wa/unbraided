@@ -33,7 +33,6 @@
    goal     [x, y, z] or [x, y, z, w];  goalUp: which way the beacon stands, if not against gravity
    gravity  { type: 'down' } (default), { type: 'wells' } (only planets and wells pull) or
             { type: 'dir', down: [..], g } (uniform, and gravity spheres can turn it)
-   boom     how far back the camera sits (for very big levels)
 
    pieces   axis-aligned boxes standing on the ground:
               c [x, y, z] centre, h [hx, hy, hz] half-size, top (height of the top face),

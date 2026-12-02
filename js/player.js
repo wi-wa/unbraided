@@ -28,8 +28,7 @@ const Player = (function () {
   const ALIGN_STICK = 16, ALIGN_GROUND = 6, ALIGN_AIR = 2.5;   // rad/s: how fast "up" swings round
   const COYOTE = 0.10, JUMP_BUFFER = 0.12; // seconds of forgiveness around a jump
   const GOAL_R = 0.85;
-  const BOOM = 2.7;
-  const FAR_BOOM = 9;                      // the camera's distance when you zoom out (Z)
+  const EYE_H = 1.42, EYE_F = 0.18;        // where your eyes are: above your feet, and ahead of your middle
 
   /** Put the player at the level's start, empty-handed. */
   function placeAtStart() {
@@ -47,7 +46,6 @@ const Player = (function () {
     });
     tidy(player);
     S.engaged = null; S.carrying = null;
-    cam.boom = S.far ? (World.level.boom || FAR_BOOM) : BOOM;
   }
 
   // ------------------------------------------------------------ frames and turning
@@ -158,7 +156,7 @@ const Player = (function () {
         st.left = 0; st.dir = t3;
         const ahead = -p.pitch * t3;                    // distance to level, if we are heading for it
         if (ahead > 1e-6 && ahead <= DETENT + step) { p.pitch = 0; st.left = DWELL; clicked = true; }
-        else p.pitch = clamp(p.pitch + t3 * step, -1.2, 1.2);
+        else p.pitch = clamp(p.pitch + t3 * step, -1.45, 1.45);
       }
     } else p.tilt.left = 0;
     if (clicked) Sfx.click();
@@ -203,7 +201,7 @@ const Player = (function () {
   function carryBlock() {
     const b = S.carrying, p = player;
     if (b && b.hoop) World.holdHoop(b, p);         // a hoop stays as it was when you took it (and is solid: see World.hoopGuard)
-    else if (b) World.hold(b, holdPoint(0.62, 0.95), M4.fromCols(p.F, p.R, p.A, p.U));
+    else if (b) World.hold(b, holdPoint(0.8, 0.5), M4.fromCols(p.F, p.R, p.A, p.U));   // low, so in first person it fills only the bottom of the view
   }
 
   // ------------------------------------------------------------ player physics
@@ -226,7 +224,6 @@ const Player = (function () {
     p.vel = World.portalVec(e, p.vel);
     p.pos = V4.madd(c, p.U, -CENTRE);
     p.grounded = false; p.attached = null; p.ground = null; p.portalCool = 0.15;
-    cam.boom = 0.4;
     Sfx.portal();
   }
 
@@ -408,35 +405,15 @@ const Player = (function () {
   }
 
   // ------------------------------------------------------------ camera
-  function updateCamera(dt) {
+  function updateCamera() {
     const p = player;
     const cp = Math.cos(p.pitch), sp = Math.sin(p.pitch);
     const L = V4.madd(V4.scale(p.F, cp), p.U, sp);          // where you look
     const CU = V4.madd(V4.scale(p.F, -sp), p.U, cp);        // screen-up
     cam.L = L; cam.U = CU; cam.R = p.R.slice(); cam.A = p.A.slice();
 
-    if (S.firstPerson) {
-      cam.pos = V4.madd(V4.madd(p.pos, p.U, 1.42), p.F, 0.10);
-      cam.boom = 0;
-    } else {
-      // over the right shoulder, so whatever is dead ahead isn't hidden behind your own head
-      let pivot = V4.madd(V4.madd(V4.madd(p.pos, p.U, 1.25), CU, 0.6), p.R, 0.42);
-      // if that spot is inside something (flying head-first at a moon, say), tuck it in toward your middle
-      const mid = centreOf(p);
-      for (let k = 1; k > 0 && World.sd(pivot) < 0.25; k -= 0.25) pivot = V4.madd(mid, V4.sub(pivot, mid), k - 0.25);
-      // pull the camera in if something is in the way (a portal's throat counts). A level with
-      // its own, longer boom is one you watch from well back, and nothing pulls that in.
-      const far = S.far ? (World.level.boom || FAR_BOOM) : 0;
-      let free = far || BOOM, t = 0.2;
-      for (let i = 0; i < 40 && t < BOOM && !far; i++) {
-        const q = V4.madd(pivot, L, -t);
-        const d = World.sd(q);
-        if (d < 0.2 || World.inThroat(q)) { free = Math.max(0.35, t - 0.1); break; }
-        t += Math.max(d * 0.7, 0.05);
-      }
-      cam.boom += (free - cam.boom) * (free < cam.boom ? 1 : Math.min(1, dt * 3.5));
-      cam.pos = V4.madd(pivot, L, -cam.boom);
-    }
+    // first person: your eyes, inside the ball you collide with, so they never go into a wall
+    cam.pos = V4.madd(V4.madd(p.pos, p.U, EYE_H), p.F, EYE_F);
   }
 
   // ------------------------------------------------------------ figure
@@ -454,7 +431,7 @@ const Player = (function () {
     const walk = clamp((p.walkSpeed || 0) / WALK, 0, 1);
     const dir = p.walkDir || 1;
     const air = p.air, ph = p.phase;
-    const TH = 0.33, SH = 0.33, FR = 0.075;
+    const TH = 0.33, SH = 0.33, FR = 0.035;          // thigh and shin lengths, foot radius (a slim figure: in first person you look down past it)
 
     const legs = [0, 1].map((s) => {
       const phi = ph + s * Math.PI;
@@ -470,12 +447,12 @@ const Player = (function () {
     const hip = off(p.pos, 0, 0, hipH);
     const chest = off(p.pos, lean, 0, hipH + 0.36 + breathe);
     const head = off(p.pos, lean * 1.5, 0, hipH + 0.69 + breathe);
-    setCap(0, head, head, 0.20);
-    setCap(1, hip, chest, 0.17);
+    setCap(0, head, head, 0.13);
+    setCap(1, hip, chest, 0.075);
 
     for (let s = 0; s < 2; s++) {
       const side = s === 0 ? -1 : 1;
-      const sh = off(p.pos, lean, side * 0.25, hipH + 0.40 + breathe);
+      const sh = off(p.pos, lean, side * 0.15, hipH + 0.40 + breathe);
       let elbow, hand;
       if (s === 1 && S.engaged) {      // the steering arm points along the gaze
         elbow = V4.madd(sh, cam.L, 0.22);
@@ -487,25 +464,25 @@ const Player = (function () {
         elbow = off(sh, Math.sin(sw) * Math.cos(out) * 0.23, side * Math.sin(out) * 0.23, -Math.cos(sw) * Math.cos(out) * 0.23);
         hand = off(elbow, Math.sin(a2) * Math.cos(out) * 0.23, side * Math.sin(out) * 0.23, -Math.cos(a2) * Math.cos(out) * 0.23);
       }
-      setCap(2 + s, sh, elbow, 0.065);
-      setCap(4 + s, elbow, hand, 0.06);
+      setCap(2 + s, sh, elbow, 0.032);
+      setCap(4 + s, elbow, hand, 0.028);
     }
 
     for (let s = 0; s < 2; s++) {
       const side = s === 0 ? -1 : 1, g = legs[s];
-      const hj = off(p.pos, 0, side * 0.11, hipH);
+      const hj = off(p.pos, 0, side * 0.065, hipH);
       const knee = off(hj, Math.sin(g.th) * TH, 0, -Math.cos(g.th) * TH);
       const a = g.th - g.kb;
       const foot = off(knee, Math.sin(a) * SH, 0, -Math.cos(a) * SH);
-      setCap(6 + s, hj, knee, 0.09);
+      setCap(6 + s, hj, knee, 0.042);
       setCap(8 + s, knee, foot, FR);
       setCap(10 + s, foot, off(foot, 0.13, 0, 0), FR);
     }
-    setCap(12, off(p.pos, lean - 0.2, 0, hipH + 0.12), off(p.pos, lean - 0.2, 0, hipH + 0.30), 0.13);
+    setCap(12, off(p.pos, lean - 0.12, 0, hipH + 0.12), off(p.pos, lean - 0.12, 0, hipH + 0.30), 0.06);
   }
 
   return {
     place: placeAtStart, tidy, update: updatePlayer, atGoal: checkGoal, updateCamera, buildFigure, caps: { capA, capB, capR },
-    toggleEngage, nearConsole, carryBlock, centreOf, adrift, BOOM, FAR_BOOM, WALK,
+    toggleEngage, nearConsole, carryBlock, centreOf, adrift,
   };
 })();
