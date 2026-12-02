@@ -239,6 +239,12 @@ const World = (function () {
     }
     for (const d of (def.solids || [])) specs.push(Object.assign({ shape: d.t, scenery: true }, d));
     for (const d of (def.bodies || [])) specs.push(d);
+    for (const tree of def.trees || []) {
+      const up = tree.up || UPW, scale = tree.size || 1;
+      const basis = tree.up && completeBasis([up]);
+      specs.push({ shape: 'tree', look: 'scenery', col: 'moss', P: [scale, tree.seed || 0],
+        at: V4.madd(tree.at, up, 2.5 * scale), frame: basis && [basis[1],basis[2],basis[3],basis[0]], rot: tree.rot });
+    }
     signs = [];
     for (const sign of def.signs || []) {
       const at = sign.at.concat(0).slice(0, 4), face = V4.norm(sign.face.concat(0));
@@ -749,7 +755,7 @@ const World = (function () {
       return max(box, (p[3] - (P[3] + P[4] * duneU(p[0], p[1], p[2]))) * P[5], P[6] - p[3]);
     }
     const rel = [p[0] - b.c[0], p[1] - b.c[1], p[2] - b.c[2], p[3] - b.c[3]];
-    return b.S.sd(b.identity && !b.moving ? rel : M4.apply(b.M, rel), b.P);
+    return (b.S.collision || b.S.sd)(b.identity && !b.moving ? rel : M4.apply(b.M, rel), b.P);
   }
   let lastBody = null;
   /** Distance to the nearest solid surface; World.lastBody is the body it belongs to. */

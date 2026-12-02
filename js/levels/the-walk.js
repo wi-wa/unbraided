@@ -138,6 +138,11 @@
     },
     hint: 'Walk along the path and stop at the signs. Nothing here can go wrong.',
     lesson: 'Turning toward the hidden direction brings a different slice into view.',
+    trees: [
+      { at: [10, -8, 0, -0.05], size: 1.17, seed: 0.18, rot: [[0, 2, 0.08]] },
+      { at: [16, -9, 0.3, -0.05], size: 1.03, seed: 0.66, rot: [[0, 2, 0.71]] },
+      { at: [33, 9, 0, -0.05], size: 1.25, seed: 0.92, rot: [[0, 2, 0.38]] }
+    ],
     start: { at: [0, 0, 0], pitch: 0 }, goal: [95, 0, 0], shard: [27, 0, 6, 0.6],
     pieces: [
       { c: [47.5, 0, 0], h: [80, 48, 48], top: -0.05, look: 'meadow' },

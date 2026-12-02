@@ -159,6 +159,10 @@
     name: 'Lighthouse',
     hint: 'The lamp throws one beam. An eye is lit while the beam lands on it, and works whatever has its colour: some things while it is lit, some while it is dark. E picks up a mirror and sets it down, and it keeps the facing you give it: light coming from behind you leaves to your right; light coming from your right comes back at you. Anything else in the beam just stops it.',
     lesson: 'Light keeps to a straight line, but a wall is only a wall in the slice where you see it: two quarter turns through the hidden direction took the beam round the parapet. And what the beam does, a shadow undoes. Yours was the only one that could walk.',
+    trees: [
+      { at: [-1.65, -1.15, 0.75, 0], size: 0.98, seed: 0.18, rot: [[0, 2, 0.08]] },
+      { at: [18.75, 2.13, 2.35, 0], size: 1.04, seed: 0.66, rot: [[0, 2, 0.71]] }
+    ],
     start: { at: [0.6, 0.95, 0] },
     goal: [18.4, 1.0, 0],
     pieces: [

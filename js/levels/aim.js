@@ -40,6 +40,10 @@
     lesson: 'A direction in four dimensions is four numbers. The first island needed y and as much w; the beacon needed x and z equally, as much w as both together, and a fall twice as long. Where you land is the marker and the height you fall from, and nothing else.',
     signs: [{ at: [-2.65,1.05,0], face: [0,-1,0], title: 'Aiming a ring',
       text: 'Take the sphere with [E]. While you hold it, the heading panel shows its marker. Turn the marker and watch the far ring turn with it. Press [E] again to let go.' }],
+    trees: [
+      { at: [19, -2.3, -4, -5.5], size: 1.13, seed: 0.18, rot: [[0, 2, 0.08]] },
+      { at: [16, -2.3, -4, -5.5], size: 1.02, seed: 0.66, rot: [[0, 2, 0.71]] }
+    ],
     start: { at: [-3.0, 0, 0] },
     goal: [19.7, 0, 10.7],
     checks: [[-3.0, 0, 0, 0]],

@@ -103,6 +103,10 @@
       text: 'Your feet point toward the centre of the body pulling you. As you walk around a moon, look at where the horizon goes. When you leave its surface, gravity still bends your flight.' }],
     enemies: [{ kind: 'drifter', at: [0,0,0,0], plane: [[0,1,0,0],[0,0,1,0]], radius: R+0.6 },
       { kind: 'drifter', at: [0,0,0,0], plane: [[0,1,0,0],[0,0,0.8,0.6]], radius: R+0.6, phase: 2.2 }],
+    trees: [
+      { at: [-5.2, 3.9, 0, 0], up: [-0.8, 0.6, 0, 0], size: 1.02, seed: 0.18, rot: [[0, 2, 0.08]] },
+      { at: [-5.2, -3.9, 0, 0], up: [-0.8, -0.6, 0, 0], size: 1.12, seed: 0.66, rot: [[0, 2, 0.71]] }
+    ],
     start: { at: [R + 0.6, 0, 0, 0], up: [1, 0, 0, 0], F: [0, 0, 0, 1] },
     goal: [XF + RF + 0.6, 0, 0, 0],
     shard: [MC[0], 0, MC[2], RM + 0.95],

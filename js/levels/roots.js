@@ -140,6 +140,10 @@
     name: 'Roots',
     hint: 'Three discs stand on the three roots of z³ − 3z = c, and the dial on the teal disc sets c. Take the sphere (E): W S K L slide the pointer over the dial, I brings it straight home, and the discs go where the roots go. The pointer cannot enter the two pads: there two roots would collide, round the pylon of the same colour. A lamp lights while a crate of its colour stands on the disc parked under it, and each gate on the east pier stays open only while the lamp of its colour is lit.',
     lesson: 'Take c once round +2 and bring it back, and the two roots that would have collided there have changed places; round −2, the other two. The dial was exactly where it had been and the discs were not. And the two exchanges do not commute: coral then sky is not sky then coral, which is why the order of your loops mattered.',
+    trees: [
+      { at: [-9.7, -1.75, 0, -0.25], size: 0.99, seed: 0.18, rot: [[0, 2, 0.08]] },
+      { at: [0.9, 6.35, 0.65, -0.25], size: 1.05, seed: 0.66, rot: [[0, 2, 0.71]] }
+    ],
     start: { at: [0, 5.0, 0, 0.1], F: [0, -1, 0, 0], R: [1, 0, 0, 0], pitch: -0.45 },
     goal: [17.4, 0, 0],
     tick, reset: home,

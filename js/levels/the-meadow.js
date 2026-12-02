@@ -176,6 +176,10 @@
   level({ ...garden, id: 'the-meadow', name: 'The Meadow', zone: 0,
     hint: 'W A S D to walk, K and L to turn, Space to jump: hold it and you go higher. E picks a block up, and E sets it down in front of you. A pink plate lifts the pink gate for as long as something is standing on it.',
     lesson: 'A block can hold a door, reach through a wall or give you a step up. Which job it can do depends on where you leave it.',
+    trees: [
+      { at: [-2.8, 3.7, 0, 0], size: 0.98, seed: 0.18, rot: [[0, 2, 0.08]] },
+      { at: [-2.8, -2.8, 0.3, 0], size: 1.04, seed: 0.66, rot: [[0, 2, 0.71]] }
+    ],
     start: { at: [-2.2,0.5,0] }, goal: [52,9,0], shard: [0.6,3.6,0,3],
     checks: [[-2.2,0.5,0,0], [23,0,0,0], [43.5,9,0,0], [31.55,0.55,-0.55,0], [44.6,9.6,7.6,0], [37.4,19.5,-0.5,0]],
     signs: [

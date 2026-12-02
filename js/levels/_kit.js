@@ -75,6 +75,7 @@
    blocks   { at [x, y, z, w], size, col, key: true (a key, which has a handedness), frame, up }
               E picks one up and sets it down. It weighs plates and can be stood on.
    portals  pairs { a: { at, n, up }, b: { at, n, up, aim: console id }, r }: n is the way the face looks
+   dream    optional 0..1 override for the visual progression along the main levels.
    twist    false disables direct R-A turns and hides their help line.
    signs    { at: [x,y,z] or [x,y,z,w] (foot of post), face: [dx,dy,dz] toward reader, title, text, optional eq }
             On a curved surface, up sets the post direction. Nearby signs show their text in the HUD. Write a key as [Space] or [K].

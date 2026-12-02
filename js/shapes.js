@@ -55,6 +55,25 @@ const Shapes = (function () {
   const box2 = (a, b) => hyp(max(a, 0), max(b, 0)) + min(max(a, b), 0);
   const box3 = (a, b, c) => hyp(max(a, 0), max(b, 0), max(c, 0)) + min(max(a, b, c), 0);
 
+  // Normalized tree coordinates are centred 2.5 scale units above the roots.
+  function treeTrunk(q, P) {
+    const s = P[0], h = q[3]/s;
+    return s * max(hyp(q[0],q[1],q[2])/s - (0.26 - 0.055*clamp(h+2.5,0,2.5)), max(-2.5-h,h));
+  }
+  function treeDistance(q, P) {
+    const s = P[0], h = q[3]/s, seed = P[1];
+    const [x,y,z] = q.slice(0,3).map(v => abs(v)/s).sort((a,b) => b-a);
+    const spread = 0.95 + 0.22*seed;
+    const stem = clamp((x*spread + h)/(spread*spread+1),0,1);
+    const wood = hyp(x-spread*stem,y,z,h-stem) - (0.14-0.05*stem);
+    const dx = x-spread, dh = h-1;
+    const t = clamp((0.48*dx+0.55*y+0.7*dh)/1.0229,0,1);
+    const twig = hyp(dx-0.48*t,y-0.55*t,z,dh-0.7*t)-0.09;
+    const leaf = hyp(dx-0.48,y-0.55,z,dh-0.7)-0.68
+      + 0.078*Math.sin(5*x+seed)*Math.cos(5*y)*Math.sin(4*h+z);
+    return 0.78*min(treeTrunk(q,P),s*min(wood,twig,leaf));
+  }
+
   function sdTess(p, b) {
     const x = abs(p[0]) - b[0], y = abs(p[1]) - b[1], z = abs(p[2]) - b[2], w = abs(p[3]) - b[3];
     return hyp(max(x, 0), max(y, 0), max(z, 0), max(w, 0)) + min(max(x, y, z, w), 0);
@@ -167,6 +186,8 @@ const Shapes = (function () {
       br: (P) => P[0] + P[1] + P[2] + P[3], ext: (P) => { const a = P[0] + P[1] + P[2] + P[3], b = P[1] + P[2] + P[3]; return [a, a, b, b]; } },
     ring: { id: 17, name: 'ring', sd: (q, P) => sdRing(q, P[0], P[1], P[2], P[3]),
       br: (P) => hyp(P[0] + P[1], P[2], P[3]), ext: (P) => [P[0] + P[1], P[0] + P[1], P[2], P[3]] },
+    tree: { id: 22, name: 'tree', sd: treeDistance, collision: treeTrunk,
+      br: P => 3.3*P[0], ext: P => [2.5,2.5,2.5,2.55].map(v => v*P[0]) },
     // (18 is the dune slab, which world.js handles itself)
     // a tesseract with its edges rounded off (P[4] is the radius), so that sticky feet can walk from one cubic face round onto the next
     rtess: { id: 19, name: 'hypercube', sd: (q, P) => sdTess(q, [P[0] - P[4], P[1] - P[4], P[2] - P[4], P[3] - P[4]]) - P[4],

@@ -28,7 +28,7 @@ const Renderer = (function () {
      ready only the sky is drawn, and the game holds the level (Renderer.ready). Never a level with
      some of its shapes missing: that looks just like things turning out of your slice. The test
      harness (opts.preserve) waits for every program, so that each frame it draws is complete. */
-  let parallel = null, waitAll = true, base = null;
+  let parallel = null, waitAll = true;
   function build(fsSrc, label, wait) {
     let e = programs.get(fsSrc);
     if (!e) {
@@ -111,7 +111,6 @@ const Renderer = (function () {
     pComp = build(Shaders.COMP, 'ink', true).p;
     pAA = build(Shaders.AA, 'smoothing', true).p;
     pScale = build(Shaders.SCALE, 'upscale', true).p;
-    base = build(Shaders.base(), 'scene', false);       // most levels need nothing more: start on it now
     vao = gl.createVertexArray();
     texData = makeTex(gl.NEAREST); texMasks = makeTex(gl.NEAREST); texTiles = makeTex(gl.NEAREST);
     fbTiles = gl.createFramebuffer();
@@ -194,6 +193,52 @@ const Renderer = (function () {
 
   /** f: per-frame data assembled by the game (see Game.frameData). scale: the working
       resolution as a share of the screen's, 1 = native. */
+  // Generate each polytope's edge graph once. Cube edges flip one sign;
+  // cross-polytope edges connect every pair of non-antipodal axes.
+  const skyVertices = Array.from({length: 24}, (_, i) =>
+    Array.from({length: 4}, (_, axis) => i < 16 ? ((i >> axis) & 1 ? 1 : -1)
+      : ((i - 16) >> 1) === axis ? (i % 2 ? 1 : -1) : 0));
+  const skyEdges = [];
+  for (let i = 0; i < 24; i++) {
+    for (let j = i + 1; j < (i < 16 ? 16 : 24); j++) {
+      const diff = i ^ j;
+      if (i < 16 ? (diff & (diff - 1)) === 0 : diff !== 1) skyEdges.push([i,j]);
+    }
+  }
+  const projected = new Float32Array(48);
+  const segments = new Float32Array(56 * 4);
+  const angles = new Float64Array(12);
+  function skyFigures(P, f) {
+    if (!level.skyBasis) level.skyBasis = new Float32Array([...f.camF,...f.camR,...f.camU]);
+    gl.uniform4fv(loc(P, 'uSkyBasis[0]'), level.skyBasis);
+    for (let k = 0; k < 6; k++) {
+      const a = 0.38 + k*0.59 + f.time*(0.045 + k*0.009);
+      angles[2*k] = Math.cos(a);
+      angles[2*k+1] = Math.sin(a);
+    }
+    for (let i = 0; i < skyVertices.length; i++) {
+      const v = skyVertices[i].slice();
+      let k = 0;
+      for (let a = 0; a < 3; a++) for (let b = a+1; b < 4; b++) {
+        const cos = angles[k++], sin = angles[k++], x = v[a];
+        v[a] = x*cos - v[b]*sin;
+        v[b] = x*sin + v[b]*cos;
+      }
+      // Perspective from 4D to 3D, then from 3D onto the sky chart.
+      const scale = (i < 16 ? 0.17 : 0.15)/(1 - 0.20*v[3] - 0.15*v[2]);
+      projected[2*i] = v[0]*scale;
+      projected[2*i+1] = v[1]*scale;
+    }
+    for (let k = 0; k < skyEdges.length; k++) {
+      const [a,b] = skyEdges[k], x = projected[2*a], y = projected[2*a+1];
+      segments[4*k] = x;
+      segments[4*k+1] = y;
+      segments[4*k+2] = projected[2*b]-x;
+      segments[4*k+3] = projected[2*b+1]-y;
+    }
+    gl.uniform4fv(loc(P,'uSkyEdges[0]'), segments);
+  }
+
   function render(f, scale) {
     if (!level || level.bodies !== World.bodies) setScene();
     const outW = canvas.width, outH = canvas.height;
@@ -246,6 +291,9 @@ const Renderer = (function () {
     gl.uniform1i(loc(P, 'uZero'), 0);
     gl.uniform2f(loc(P, 'uRes'), lowW, lowH);
     gl.uniform1f(loc(P, 'uPix'), pix);
+    const dream = World.level.dream || 0;
+    if (dream > 0.70) skyFigures(P,f);
+    gl.uniform1f(loc(P, 'uDream'), dream);
     gl.uniform1f(loc(P, 'uTime'), f.time);
     gl.uniform4fv(loc(P, 'uCamPos'), f.camPos);
     gl.uniform4fv(loc(P, 'uCamF'), f.camF);
@@ -281,12 +329,17 @@ const Renderer = (function () {
     gl.uniform4fv(loc(P, 'uPlC'), f.plC);
     // a capsule along the figure's own up that holds all of its limbs, so that rays which pass it by need not look at them
     const ends = [];
-    let rad = 0;
+    let rad = 0, legLo = Infinity, legHi = -Infinity, legRadius = 0;
     for (let i = 0; i < f.capR.length; i++) for (const e of [f.capA, f.capB]) {
       let y = 0, d2 = 0;
       for (let k = 0; k < 4; k++) y += (e[i * 4 + k] - f.plC[k]) * f.plU[k];
       for (let k = 0; k < 4; k++) { const v = e[i * 4 + k] - f.plC[k] - y * f.plU[k]; d2 += v * v; }
-      ends.push([y, d2, f.capR[i]]); rad = Math.max(rad, Math.sqrt(d2) + f.capR[i]);
+      const r = f.capR[i], width = Math.sqrt(d2) + r;
+      ends.push([y, d2, r]); rad = Math.max(rad, width);
+      if (i >= 6 && i < 12) {
+        legLo = Math.min(legLo, y-r); legHi = Math.max(legHi, y+r);
+        legRadius = Math.max(legRadius, width);
+      }
     }
     rad += 0.04;
     let y0 = 1e9, y1 = -1e9;                    // the two ends of its axis: as far in as still holds every limb
@@ -295,6 +348,11 @@ const Renderer = (function () {
     gl.uniform4f(loc(P, 'uPlA'), f.plC[0] + f.plU[0] * y0, f.plC[1] + f.plU[1] * y0, f.plC[2] + f.plU[2] * y0, f.plC[3] + f.plU[3] * y0);
     gl.uniform4f(loc(P, 'uPlB'), f.plC[0] + f.plU[0] * y1, f.plC[1] + f.plU[1] * y1, f.plC[2] + f.plU[2] * y1, f.plC[3] + f.plU[3] * y1);
     gl.uniform1f(loc(P, 'uPlBR'), rad);
+    // The eye is inside the full figure's hull, but usually looks entirely above
+    // its legs. Bound just the visible capsules for first-person primary rays.
+    const legCentre = (legLo+legHi)*0.5;
+    gl.uniform4f(loc(P,'uLegC'), ...f.plC.map((v,k) => v + f.plU[k]*legCentre));
+    gl.uniform1f(loc(P,'uLegR'), Math.hypot(legRadius,(legHi-legLo)*0.5)+0.04);
     gl.uniform4fv(loc(P, 'uPlF'), f.plF);
     gl.uniform4fv(loc(P, 'uPlR'), f.plR);
     gl.uniform4fv(loc(P, 'uPlU'), f.plU);
@@ -315,7 +373,7 @@ const Renderer = (function () {
     });
     // ... and back up, each size blended into the one above it
     gl.enable(gl.BLEND);
-    gl.blendColor(0, 0, 0, 0.62);
+    gl.blendColor(0, 0, 0, 0.69);
     gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA);
     for (let i = bloom.length - 2; i >= 0; i--) {
       const b = bloom[i], s = bloom[i + 1];
@@ -336,9 +394,11 @@ const Renderer = (function () {
     gl.uniform1i(loc(Q, 'uAux'), 1);
     gl.uniform1i(loc(Q, 'uBloom'), 2);
     gl.uniform2f(loc(Q, 'uLow'), lowW, lowH);
+    gl.uniform1f(loc(Q, 'uDream'), dream);
     gl.uniform1f(loc(Q, 'uTime'), f.time);
     gl.uniform1i(loc(Q, 'uRings'), Math.max(1, Math.min(3, Math.round(lowH / 620))));
     gl.uniform1f(loc(Q, 'uMass'), mass);
+    gl.uniform2f(loc(Q, 'uOut'), outW, outH);
     gl.uniform1f(loc(Q, 'uWarm'), 1 - level.stars);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     if (stopAfter === 3) { if (timing) gl.endQuery(timer.TIME_ELAPSED_EXT); return; }
@@ -350,6 +410,7 @@ const Renderer = (function () {
     gl.uniform2f(loc(Q, 'uLow'), lowW, lowH);
     gl.uniform1f(loc(Q, 'uLast'), native ? 1 : 0);
     gl.uniform2f(loc(Q, 'uOut'), outW, outH);
+    gl.uniform1f(loc(Q, 'uDream'), dream);
     gl.uniform1f(loc(Q, 'uTime'), f.time);
     gl.uniform1f(loc(Q, 'uMass'), mass);
     gl.uniform1f(loc(Q, 'uDim'), f.dim);
@@ -361,6 +422,7 @@ const Renderer = (function () {
       gl.uniform2f(loc(Q, 'uLow'), lowW, lowH);
       gl.uniform2f(loc(Q, 'uOut'), outW, outH);
       gl.uniform1f(loc(Q, 'uSharp'), 0.55);
+      gl.uniform1f(loc(Q, 'uDream'), dream);
       gl.uniform1f(loc(Q, 'uTime'), f.time);
       gl.uniform1f(loc(Q, 'uMass'), mass);
       gl.uniform1f(loc(Q, 'uDim'), f.dim);

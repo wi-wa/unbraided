@@ -6,10 +6,8 @@
    lighting and shadows are all computed with 4-vectors. A ray that enters a portal carries
    on from its partner.
 
-   ONE PROGRAM FOR EVERY LEVEL. Nothing about a level is written into the shader text: its
-   bodies live in a small float texture (uData) that the shader walks with loops. So a level
-   starts without a compile, and the cost of a ray depends on what it can reach, not on how
-   much the level holds:
+   Level geometry lives in a small float texture. Programs share the traversal below and
+   specialize the distance functions and sky for the shapes and zone in use.
      - flat boxes (the "terrain") are met exactly, by the slab method, a group at a time: boxes
        are clustered at load and a group whose bounds the ray misses costs one test;
      - tilted and moving boxes, glomes, plates and rings are met exactly too, in their own frame;
@@ -127,7 +125,13 @@ const Shaders = (function () {
     if (cons.length > CAP.mark || W.plates.length > CAP.sw) throw new Error('too many control spheres or plates');
     const centre = (o) => (o.rim ? o.rim.c : o.b.c);
     // (things that move are grouped apart from things that do not, so that most groups never need looking at again)
-    const span = (o) => ({ o, lo: centre(o).map((v) => v - o.br), hi: centre(o).map((v) => v + o.br) });
+    const extent = (o, k) => {
+      if (o.rim) return o.br;
+      const r = o.b.R, e = o.ext;
+      return Math.min(o.br, Math.abs(r[k])*e[0] + Math.abs(r[k+4])*e[1] +
+        Math.abs(r[k+8])*e[2] + Math.abs(r[k+12])*e[3]);
+    };
+    const span = (o) => ({ o, lo: centre(o).map((v,k) => v - extent(o,k)), hi: centre(o).map((v,k) => v + extent(o,k)) });
     const still = objs.filter((o) => o.rim || !o.b.moving).map(span), movers = objs.filter((o) => !o.rim && o.b.moving).map(span);
     let oGroups, nStill;
     for (leaf = 3; ; leaf++) { const a = cluster(still, leaf); nStill = a.length; oGroups = a.concat(cluster(movers, leaf)); if (oGroups.length <= CAP.ogrp) break; }
@@ -201,13 +205,13 @@ const Shaders = (function () {
         for (const x of g) {
           const c = centre(x.o);
           if (Math.abs(c[0]) + Math.abs(c[1]) + Math.abs(c[2]) + Math.abs(c[3]) > 4e3) continue;      // put away (a shard that has been taken)
-          for (let k = 0; k < 4; k++) { lo[k] = Math.min(lo[k], c[k] - x.o.br); hi[k] = Math.max(hi[k], c[k] + x.o.br); }
+          for (let k = 0; k < 4; k++) { const h = extent(x.o,k); lo[k] = Math.min(lo[k], c[k] - h); hi[k] = Math.max(hi[k], c[k] + h); }
         }
         const at = (LAY.OG + 2 * gi) * 4, G = (BO + gi) * 4;
         moved[gi] = 0;
         for (let k = 0; k < 4; k++) {
           const c = lo[0] > hi[0] ? 0 : (lo[k] + hi[k]) / 2, h = lo[0] > hi[0] ? -1e4 : (hi[k] - lo[k]) / 2;
-          if (c !== gC[G + k] || h !== gH[G + k]) { moved[gi] = 1; fresh = true; }
+          if (Math.fround(c) !== gC[G + k] || Math.fround(h) !== gH[G + k]) { moved[gi] = 1; fresh = true; }
           data[at + k] = gC[G + k] = c; data[at + 4 + k] = gH[G + k] = h;
         }
       });
@@ -256,8 +260,9 @@ const Shaders = (function () {
     return {
       data, width: TW, rows: LAY.ROWS, dynRows: LAY.DYN_ROWS, refresh, bodies, masks, groups: NG,
       lensPos, lensR, placeLenses,
-      src: () => fragment({ glsl, custom, lensCount: Math.min(4,lenses.length),
-        signs: W.signs.length, enemies: W.enemies.length, exhibits: bodies.some(b => b.look === W.LOOKS.dice || b.look === W.LOOKS.argument) }),
+      src: () => fragment({ glsl, custom, types: new Set(objs.map(o => o.ty)),
+        dream: W.level.dream || 0, portals: PT.length, dunes: dunes.length, zone: T.zone, deep: T.deep, lensCount: Math.min(4,lenses.length),
+        trees: bodies.some(b => b.shape === 'tree'), signs: W.signs.length, enemies: W.enemies.length, exhibits: bodies.some(b => b.look === W.LOOKS.dice || b.look === W.LOOKS.argument) }),
       // per-level numbers the shader takes as uniforms
       count: [bGroups.length, oGroups.length, PT.length, dunes.length], wells: wells.length,
       worldC: B.centre, worldR: B.radius,
@@ -275,6 +280,15 @@ void main(){
 }`;
 
   // ------------------------------------------------------------------ the scene program
+  // Emit just the distance functions reachable from this level's object table.
+  const coreDistances = [
+    'length(q)-a.x', 'sdTess(q,a)', 'sd16(q,a.x)', 'sd24(q,a.x)', 'sd5(q,a.x)',
+    'sdDuo(q,a.x,a.y)', 'sdSphn(q,a.x,a.y)', 'sdCubn(q,a.x,a.y)', 'sdTiger(q,a.x,a.y,a.z)',
+    'sdTsph(q,a.x,a.y)', 'sdStor(q,a.x,a.y)', 'sdDitor(q,a.x,a.y,a.z)', 'sdCone(q,a.x,a.y)',
+    'sdTess(q,a)', 'sdArc(q,a.x,a.y,a.z,a.w,b.x,b.y)', 'sdMobius(q,a.x,a.y,a.z,a.w,b.x)',
+    'sdKlein(q,a.x,a.y,a.z,a.w)', 'sdRing(q,a.x,a.y,a.z,a.w)', null, 'sdTess(q,a-b.x)-b.x',
+    'sdKey(q,a.x)', 'sdBranch(q,a,b.x,b.y)'
+  ];
   function fragment(opt) {
     const D = World.DUNE;
     return `#version 300 es
@@ -290,7 +304,11 @@ uniform sampler2D uNoise;      // 256 x 256 noise; green is red shifted by (37, 
 uniform highp usampler2D uTiles;   // for each ${TILE} x ${TILE} patch of the screen, the groups of bodies that reach into it (from the tiles pass)
 uniform highp usampler2D uMasks;   // for each group, the groups near it, and the groups between it and the sun
 uniform vec2 uRes;
-uniform float uTime;
+uniform float uTime, uDream;
+#if ${opt.dream ? 0 : 1}
+#define uDream 0.0
+#endif
+uniform vec4 uSkyBasis[3], uSkyEdges[56];
 uniform float uPix;            // the angle one pixel covers
 uniform int uZero;             // always 0. Loops that start from it are not unrolled, which keeps the program small
 uniform vec4 uCamPos, uCamF, uCamR, uCamU, uCamA;
@@ -317,6 +335,8 @@ uniform float uShardOn;
 uniform vec4 uCapA[NCAP];
 uniform vec4 uCapB[NCAP];
 uniform float uCapR[NCAP];
+uniform vec4 uLegC;
+uniform float uLegR;
 uniform vec4 uPlC, uPlF, uPlR, uPlU;
 uniform vec4 uPlA, uPlB;       // a capsule that holds the whole figure: its two ends ...
 uniform float uPlBR;           // ... and its radius
@@ -471,30 +491,41 @@ float sdDuneSlab(vec4 p, vec3 c, vec3 h, float top, float amp, float k, float bo
 // ---------------------------------------------------------------- shapes the level brought with it
 ${opt.glsl}
 
+#if ${opt.trees ? 1 : 0}
+vec2 treeParts(vec4 q, vec4 P) {
+  q /= P.x;
+  float h = q.w;
+  float trunk = max(length(q.xyz) - (0.26-0.055*clamp(h+2.5,0.,2.5)),max(-2.5-h,h));
+  // Both branch families and the crown start above this plane.
+  if (h < -0.15 && trunk < -h-0.15) return P.x*vec2(trunk,100.);
+  // Sway starts above the first fork. The solid trunk never moves.
+  q.x += 0.041*sin(uTime*0.8+P.y*8.)*clamp(h,0.,1.7);
+  vec3 a = abs(q.xyz);
+  if (a.x<a.y) a.xy=a.yx;
+  if (a.x<a.z) a.xz=a.zx;
+  if (a.y<a.z) a.yz=a.zy;
+  vec4 v = vec4(a,h), stem = vec4(0.95+0.22*P.y,0.,0.,1.);
+  float t = clamp(dot(v,stem)/dot(stem,stem),0.,1.);
+  float wood = length(v-t*stem)-(0.14-0.05*t);
+  v -= stem;
+  vec4 fork = vec4(0.48,0.55,0.,0.7);
+  float twig = length(v-fork*clamp(dot(v,fork)/dot(fork,fork),0.,1.))-0.09;
+  float leaf = length(v-fork)-0.68;
+  if (leaf - 0.078 < min(trunk,min(wood,twig)))
+    leaf += 0.078*sin(5.*a.x+P.y)*cos(5.*a.y)*sin(4.*h+a.z);
+  return P.x*vec2(min(trunk,min(wood,twig)),leaf);
+}
+#endif
 // Distance to a shape in its own coordinates q. a = P[0..3], b = P[4..7] (see shapes.js).
+float sdKey(vec4 q,float h) {
+  return min(sdTess(q-vec4(0.,-0.45*h,0.,0.),vec4(1.3*h,0.45*h,0.8*h,h)),
+             sdTess(q-vec4(0.85*h,0.45*h,0.,0.),vec4(0.45*h,0.45*h,0.8*h,h)));
+}
 float sdShape(int ty, vec4 q, vec4 a, vec4 b){
-  if (ty < 8) {
-    if (ty < 4) {
-      if (ty < 2) return ty == 0 ? length(q) - a.x : sdTess(q, a);
-      return ty == 2 ? sd16(q, a.x) : sd24(q, a.x);
-    }
-    if (ty < 6) return ty == 4 ? sd5(q, a.x) : sdDuo(q, a.x, a.y);
-    return ty == 6 ? sdSphn(q, a.x, a.y) : sdCubn(q, a.x, a.y);
-  }
-  if (ty < 16) {
-    if (ty < 12) {
-      if (ty < 10) return ty == 8 ? sdTiger(q, a.x, a.y, a.z) : sdTsph(q, a.x, a.y);
-      return ty == 10 ? sdStor(q, a.x, a.y) : sdDitor(q, a.x, a.y, a.z);
-    }
-    if (ty < 14) return ty == 12 ? sdCone(q, a.x, a.y) : sdTess(q, a);
-    return ty == 14 ? sdArc(q, a.x, a.y, a.z, a.w, b.x, b.y) : sdMobius(q, a.x, a.y, a.z, a.w, b.x);
-  }
-  if (ty < 20) {
-    if (ty < 18) return ty == 16 ? sdKlein(q, a.x, a.y, a.z, a.w) : sdRing(q, a.x, a.y, a.z, a.w);
-    return sdTess(q, a - b.x) - b.x;
-  }
-  if (ty == 20) { float h = a.x; return min(sdTess(q - vec4(0.0, -0.45 * h, 0.0, 0.0), vec4(1.3 * h, 0.45 * h, 0.8 * h, h)), sdTess(q - vec4(0.85 * h, 0.45 * h, 0.0, 0.0), vec4(0.45 * h, 0.45 * h, 0.8 * h, h))); }
-  if (ty == 21) return sdBranch(q, a, b.x, b.y);
+${coreDistances.map((expr, ty) => expr && (!opt.types || opt.types.has(ty)) ? `  if (ty == ${ty}) return ${expr};` : '').join('\n')}
+#if ${opt.trees ? 1 : 0}
+  if (ty == 22) { vec2 d = treeParts(q,a); return min(d.x,d.y)*0.78; }
+#endif
 ${opt.custom.map((src, k) => `  if (ty == ${100 + k}) return ${src};`).join('\n')}
   return 1e9;
 }
@@ -530,6 +561,17 @@ vec3 airColor(vec4 rd){
   return c + sunColor() * (0.30 * s8 + 0.45 * s8 * s8 * s8 * s8) * (1.0 - 0.6 * uSkyP.y);
 }
 
+// Triangular spectral ramps keep the three printing inks strongly separated.
+vec3 spectrum(float phase){
+  if (uDream > 0.29) {
+    const vec3 dyes[5] = vec3[5](vec3(0.32,0.18,0.46),vec3(0.72,0.24,0.53),
+      vec3(0.91,0.46,0.36),vec3(0.92,0.73,0.36),vec3(0.20,0.65,0.62));
+    float band = fract(phase)*5.0;
+    int i = int(band);
+    return mix(dyes[i],dyes[(i+1)%5],smoothstep(0.0,1.0,fract(band)));
+  }
+  return clamp(abs(fract(phase + vec3(0.0,0.667,0.333))*6.0-3.0)-1.0,0.0,1.0);
+}
 vec3 sky(vec4 rd, vec4 ro, out float glow){
   // Map the observed ray back to the star field. Near the Einstein radius the
   // source angle changes sign, giving two images on opposite sides of the limb.
@@ -542,8 +584,8 @@ vec3 sky(vec4 rd, vec4 ro, out float glow){
     rd = normalize(rd + impact * (1.10*radius*radius / (max(along,radius)*max(b2,.25*radius*radius))));
   }
   float stars = uSkyP.y;
-  int zone = int(uSkyP.z + 0.5);
-  bool deep = uSkyP.w > 0.5;
+  int zone = ${opt.zone ?? "int(uSkyP.z + 0.5)"};
+  bool deep = ${opt.deep === undefined ? "uSkyP.w > 0.5" : !!opt.deep};
   float e = deep ? 1.0 : rd.w;
   float s = dot(rd, uSun);
   vec3 sunC = sunColor();
@@ -583,6 +625,7 @@ vec3 sky(vec4 rd, vec4 ro, out float glow){
       sc += bc * big * tw3 * 1.2;
       glow = max(glow, clamp(big, 0.0, 1.0) * 0.8 * stars);
     }
+    if (uDream > 0.0) sc *= 1.0 + uDream * 0.32 * cos(vec3(0.0, 2.1, 4.2) + h1 * 9.0 + uTime * 0.2);
     c += sc * stars * dim * 1.25;
   }
 
@@ -609,6 +652,8 @@ vec3 sky(vec4 rd, vec4 ro, out float glow){
     float lit = smoothstep(-0.03, 0.05, n - nl);
     vec3 cc = mix(mix(uSkyH, vec3(0.80, 0.82, 0.95), 0.55), vec3(1.0, 0.985, 0.95), lit);
     cc = mix(cc, vec3(1.0), smoothstep(base + 0.09, base + 0.13, n) * 0.6);
+    // The sun-facing edge catches a warm wash before the cloud becomes opaque.
+    cc += vec3(0.17, 0.10, 0.045) * lit * (1.0 - smoothstep(base, base + 0.09, n));
     c = mix(c, cc, cl * 0.92);
     // high thin cloud, combed out along one direction
     vec3 q2 = vec3(dot(q, vec3(0.80, 0.36, 0.48)) * 0.16, dot(q, vec3(-0.42, 0.55, 0.72)) * 1.05, dot(q, vec3(0.43, 0.75, -0.50)) * 0.5) + uTime * vec3(0.004, 0.0, 0.002) + 11.0;
@@ -686,6 +731,66 @@ vec3 sky(vec4 rd, vec4 ro, out float glow){
       }
     }
   }
+  if (uDream > 0.0) {
+    // A polar sky painting. Folding the azimuth makes seven reflected petals
+    // whose inner ripples expand and contract independently of the horizon.
+    vec2 plane = vec2(dot(rd,uCamR), dot(rd,uCamU));
+    float radius = length(plane);
+    float angle = atan(plane.y,plane.x + 0.00001);
+    float time = uTime * 0.18;
+    float fold = cos(7.0*angle + time + 2.2*sin(5.0*radius-time));
+    float ripple = radius*(12.0+1.7*sin(time)) + 2.6*fold;
+    float vein = sin(ripple + 1.5*sin(2.0*ripple-time));
+    float phase = uTime/18.0 + 0.32*fold + 0.22*vein + radius;
+    vec3 pigment = spectrum(phase);
+    float paper = dot(c,vec3(0.30,0.55,0.15));
+    vec3 printColor = mix(vec3(0.60)+0.40*pigment,0.035+pigment,
+                          smoothstep(0.25,0.88,uDream))*(0.55+0.60*paper);
+    float opacity = smoothstep(0.0,0.58,uDream)*(0.58+0.32*uDream);
+    float strength = smoothstep(0.65,1.0,uDream);
+    float window = 1.0;
+    if (uDream > 0.29) {
+      float middle = smoothstep(0.29,0.8,uDream);
+      float veil = smoothstep(-0.28,0.82,0.60*fold+0.40*sin(ripple));
+      window = mix(1.0,veil,middle);
+      // Leave Earth below the orbital limb, the solar disc and bright stars exposed.
+      if (zone == 2 && !deep) window *= smoothstep(-0.20,-0.08,e);
+      window *= (1.0-smoothstep(0.94,0.99,s))*(1.0-0.72*clamp(glow,0.0,1.0));
+      opacity = (0.32+0.14*middle+0.26*strength)*window;
+      printColor = mix(vec3(0.59)+0.41*pigment, pigment,0.28*middle+0.72*strength)
+                   *(0.64+0.54*paper);
+    }
+    c = mix(c,printColor,opacity);
+    float halo = 1.0-smoothstep(0.025,0.14,abs(sin(36.0*(1.0-s)+0.5*sin(time))));
+    c += window*uDream*halo*smoothstep(0.40,0.93,s)*(0.08+0.40*spectrum(phase+0.3));
+    float streak = smoothstep(0.91,0.99,cos(73.0*angle+11.0*radius+fold)) *
+                   smoothstep(0.78,0.98,cos(28.0*radius-2.0*fold-time));
+    c += window*0.48*uDream*uDream*streak;
+    if (uDream > 0.70) {
+      float front = dot(rd,uSkyBasis[0]);
+      if (front > 0.4 && (deep || e > -0.16) && s < 0.99) {
+        vec2 chart = uFocal*vec2(dot(rd,uSkyBasis[1]),dot(rd,uSkyBasis[2]))/front;
+        bool small = chart.x < -0.2;
+        vec2 q = chart - (small ? vec2(-0.49,0.40) : vec2(0.37,0.44));
+        q.y += 0.30*smoothstep(0.86,0.92,uDream);
+        if (dot(q,q) < (small ? 0.050 : 0.19) && (!small || uDream > 0.90)) {
+          float d2 = 1.0;
+          for (int k = small ? 32 : 0; k < (small ? 56 : 32); k++) {
+            vec4 edge = uSkyEdges[k];
+            vec2 v = q-edge.xy;
+            v -= edge.zw*clamp(dot(v,edge.zw)/max(dot(edge.zw,edge.zw),0.000001),0.0,1.0);
+            d2 = min(d2,dot(v,v));
+          }
+          float d = sqrt(d2);
+          float line = 1.0-smoothstep(0.0014,0.0055,d);
+          float aura = 1.0-smoothstep(0.0,0.018,d);
+          float fade = small ? smoothstep(0.90,0.925,uDream) : smoothstep(0.70,0.78,uDream);
+          c = mix(c,small ? vec3(0.51,0.94,0.86) : vec3(1.0,0.82,0.51),
+                  fade*(0.78*line+0.22*aura));
+        }
+      }
+    }
+  }
   return c;
 }
 
@@ -694,11 +799,11 @@ vec3 sandColor(vec4 p, float t){
   vec3 q = p.xyz;
   float v = 0.5 + 0.5 * sin(dot(q, vec3(0.7, 0.5, 0.5)) * 0.9 + 1.0 + 0.7 * sin(dot(q, vec3(-0.4, 0.8, 0.3)) * 1.3));
   vec3 c = mix(vec3(0.96, 0.79, 0.50), vec3(0.91, 0.68, 0.41), v);
-  float near = exp(-t * 0.14);
+  float near = exp(-t * 0.085);
   float rp = sin(dot(q, vec3(0.80, 0.36, 0.48)) * 34.0
            + 3.0 * sin(dot(q, vec3(-0.30, 0.90, 0.31)) * 2.6)
            + 2.2 * sin(dot(q, vec3(0.50, 0.20, -0.84)) * 2.1));
-  c *= 1.0 - 0.11 * smoothstep(0.55, 0.9, rp) * near;
+  c *= 1.0 - 0.24 * smoothstep(0.45, 0.9, rp) * near;
   float g = hash4(floor(p * 42.0));
   c *= 1.0 + (step(0.93, g) * 0.15 - step(g, 0.07) * 0.20) * near;
   return c;
@@ -711,6 +816,15 @@ vec3 meadowColor(vec3 g, vec3 tint, float t){
   vec3 c = tint * mix(0.90, 1.10, mott);
   float blade = sin(dot(g, vec3(31.0, 27.0, 23.0)) + 2.0 * sin(dot(g, vec3(-5.0, 7.0, 3.0))));
   c *= 1.0 - 0.07 * step(0.6, blade) * exp(-t * 0.2);
+  // Broken, tapered brush marks suggest fans of grass in the slice.
+  vec2 field = vec2(g.x+0.37*g.z,g.y+0.68*g.z)*2.2;
+  float seed = hash4(vec4(floor(field),1.0,3.0));
+  vec2 uv = fract(field)-vec2(0.5,0.35);
+  uv.x += (seed-0.5)*0.42;
+  float stem = abs(abs(uv.x-0.16*uv.y)-0.56*uv.y);
+  float tuft = (1.0-smoothstep(0.01,0.045,stem))*smoothstep(0.0,0.04,uv.y)*
+               (1.0-smoothstep(0.18,0.35,uv.y));
+  c = mix(c,c*vec3(0.50,0.70,0.40),tuft*(1.0-smoothstep(8.0,20.0,t)));
   vec3 cell = floor(g * 2.3);
   float fl = hash4(vec4(cell, 5.0));
   if (fl > 0.78) {
@@ -780,6 +894,18 @@ vec3 bodyColor(vec4 m0, vec4 m1, vec4 P, vec4 m3, vec4 p, vec4 q, vec4 n, float 
   bool top = n.w > 0.5;
   vec3 g3 = m3.x > 0.5 ? p.xyz : q.xyz;
   vec3 c = base;
+#if ${opt.trees ? 1 : 0}
+  if (shape == 22) {
+    vec2 d = treeParts(q,P);
+    if (d.x < d.y) {
+      float furrow = n3(q.xyz*vec3(17.,16.,19.) + q.w*0.4);
+      return mix(vec3(0.22,0.105,0.065),vec3(0.55,0.32,0.16),furrow);
+    }
+    float dap = n3(q.xyz*5.4 + q.w*2.7);
+    sheen = 0.12 + 0.45*uDream;
+    return mix(vec3(0.085,0.28,0.16),vec3(0.53,0.72,0.22),smoothstep(0.2,0.8,dap));
+  }
+#endif
 #if ${opt.enemies ? 1 : 0}
   if (look == 20) {
     float tip = smoothstep(.29,.45,length(q));
@@ -1165,7 +1291,7 @@ void main(){
     }
 
     // ---- dune slabs: sphere-traced, inside their bounds only
-    if (!(mode == 2 && kind != 0)) for (int i = uZero; i < uCount.w; i++) {
+    if (!(mode == 2 && kind != 0)) for (int i = uZero; i < ${opt.dunes ? "uCount.w" : "0"}; i++) {
       vec4 c = dat(DN + 4 * i), h = dat(DN + 4 * i + 1), oc = c - ro;
       vec4 a = oc * ird, k = aird * (h + padA + padB * max(dot(oc, rd) + dot(h, ONE), 0.0));
       float ta = max(max4(a - k), tMin), tb = min(min4(a + k), tB);
@@ -1279,7 +1405,12 @@ void main(){
     }
 
     // ---- you
-    if (!(mode == 2 && kind != 0)) {
+    bool visibleLegs = mode == 0 && hop == 0 && uHideHead > 0.5;
+    vec4 legs = uLegC - ro;
+    float legDepth = clamp(dot(legs,rd),0.0,tB);
+    vec4 missLeg = legs - rd*legDepth;
+    float legBound = uLegR + padA + padB*max(legDepth,0.0);
+    if (!(mode == 2 && kind != 0) && (!visibleLegs || dot(missLeg,missLeg) <= legBound*legBound)) {
       float b = dot(uPlC - ro, rd);
       vec2 hull = capSpan(ro, rd, uPlA, uPlB, uPlBR + (mode == 1 ? 0.3 : padA + padB * max(b, 0.0)));
       {
@@ -1326,7 +1457,7 @@ void main(){
 
     // ---- seeing: the face of a portal, if the ray reaches one before anything solid
     int pw = -1;
-    for (int i = uZero; i < uCount.z; i++) {
+    for (int i = uZero; i < ${opt.portals ? "uCount.z" : "0"}; i++) {
       vec4 pc = dat(PT + 7 * i), pn = dat(PT + 7 * i + 1);
       float den = dot(rd, pn), s = dot(ro - pc, pn);
       if (den >= 0.0 || s < -0.002) continue;
@@ -1380,7 +1511,13 @@ void main(){
       int ty = int(info.y + 0.5);
       q = M * (p - c);
       vec4 nl = vec4(0.0);
-      for (int k = uZero; k < 5; k++) nl += SIMPLEX[k] * sdShape(ty, q + ne * SIMPLEX[k], P0, P1);
+      if (ty == 0) nl = q;
+      else if (ty == 1 || ty == 13) {
+        vec4 face = abs(q)-P0;
+        nl = max(face,0.0);
+        if (dot(nl,nl)<1e-9) nl = vec4(greaterThanEqual(face,vec4(max4(face)-1e-5)));
+        nl *= sign(q);
+      } else for (int k = uZero; k < 5; k++) nl += SIMPLEX[k] * sdShape(ty, q + ne * SIMPLEX[k], P0, P1);
       n = normalize(nl) * M;
       sBody = int(floor(info.z + 0.5));
     } else if (kind == 3) {
@@ -1404,18 +1541,21 @@ void main(){
     vec3 base = vec3(0.8);
     float gloss = 0.0, glow = 0.0, sheen = 0.0;
     vec3 shTint = vec3(0.50, 0.46, 0.72);
+    float dyeLimit = 0.30;
     bool soft3 = false;                          // rounded things take a darker edge, the way they were always drawn
     if (sBody >= 0) {
       vec4 m0 = dat(MT + 4 * sBody), m1 = dat(MT + 4 * sBody + 1), m2 = dat(MT + 4 * sBody + 2), m3 = dat(MT + 4 * sBody + 3);
       base = bodyColor(m0, m1, m2, m3, sP, sQ, sN, sT, gloss, glow, sheen);
       int look = int(m0.a + 0.5);
       if (look == 0) shTint = vec3(0.66, 0.52, 0.66);
+      if (look < 5 || look == 6 || look == 9) dyeLimit = 0.88;
       soft3 = look == 9;
       // the goal pad: pulsing rings on whatever the beacon stands on (a 3-ball of surface,
       // so it only shows when the goal is in your slice)
       if (uGoalOn > 0.5 && dot(sN, uGoalUp) > 0.5) {
         float gd = distance(sP, uGoal);
         if (gd < 0.85) {
+          dyeLimit = 0.30;
           float rg = step(0.45, fract(gd * 3.2 - uTime * 0.7)) * 0.85;
           base = mix(base, vec3(1.0, 0.82, 0.25), rg); glow = max(glow, 0.55 * rg);
         }
@@ -1449,7 +1589,15 @@ void main(){
     }
     // a rim of sky light where the surface turns away from you
     float fr = 1.0 - ndv, fr2 = fr * fr;
-    col += (uSkyH * 0.6 + 0.25) * base * fr2 * fr * 0.55 * (0.35 + 0.65 * upw) * (0.4 + 0.6 * ao);
+    col += mix(uSkyH, sunC, 0.4 * lit) * mix(base, vec3(1.0), 0.22) * fr2 * fr * 0.64 * (0.35 + 0.65 * upw) * (0.4 + 0.6 * ao);
+    if (uDream > 0.0) {
+      float depth = log2(1.0+sT);
+      float phase = depth*1.65 + 0.17*sin(dot(sP,vec4(0.7,0.9,0.4,0.3))) - uTime*0.12;
+      float contour = 1.0-smoothstep(0.035,0.14,abs(fract(phase)-0.5));
+      float amount = uDream*dyeLimit*(0.12+0.33*fr2+0.55*contour*uDream);
+      if (uDream > 0.29) amount *= 0.30+0.70*smoothstep(0.65,1.0,uDream);
+      col = mix(col,spectrum(uTime/18.0+phase*0.18+ndv*0.7)*(0.55+0.55*max(col.r,max(col.g,col.b))),amount);
+    }
     if (soft3) col *= 1.0 - 0.16 * smoothstep(0.78, 0.90, fr);
     if (sheen > 0.0) {
       // glancing, it mirrors the air
@@ -1467,7 +1615,7 @@ void main(){
     // distance takes the colour of the air, and of the sun when you look toward it
     float fog = 1.0 - exp(-sLen * uSkyP.x);
     float sv = max(dot(sV, uSun), 0.0), sv2 = sv * sv;
-    vec3 fogC = uFogC + sunC * 0.30 * sv2 * sv2 * sv2 * (1.0 - 0.6 * stars);
+    vec3 fogC = mix(uFogC, uSkyH, 0.26 * (1.0 - stars)) + sunC * 0.30 * sv2 * sv2 * sv2 * (1.0 - 0.6 * stars);
     col = mix(col, fogC, fog);
     bloom *= 1.0 - fog;
   } else if (!flat0) {
@@ -1683,11 +1831,11 @@ uniform vec2 uTexel;
 uniform vec2 uSize;
 void main(){
   vec2 uv = gl_FragCoord.xy / uSize;
-  vec3 c = texture(uSrc, uv + vec2(-1.0, 0.0) * uTexel).rgb + texture(uSrc, uv + vec2(1.0, 0.0) * uTexel).rgb
-         + texture(uSrc, uv + vec2(0.0, -1.0) * uTexel).rgb + texture(uSrc, uv + vec2(0.0, 1.0) * uTexel).rgb;
-  c += 2.0 * (texture(uSrc, uv + vec2(-0.5, -0.5) * uTexel).rgb + texture(uSrc, uv + vec2(0.5, -0.5) * uTexel).rgb
-            + texture(uSrc, uv + vec2(-0.5, 0.5) * uTexel).rgb + texture(uSrc, uv + vec2(0.5, 0.5) * uTexel).rgb);
-  o = vec4(c / 12.0, 1.0);
+  // Four bilinear lobes spread the coarse levels without a hard cross-shaped halo.
+  vec2 d = 0.92 * uTexel;
+  vec3 c = texture(uSrc, uv + d).rgb + texture(uSrc, uv - d).rgb
+         + texture(uSrc, uv + vec2(d.x, -d.y)).rgb + texture(uSrc, uv + vec2(-d.x, d.y)).rgb;
+  o = vec4(c * 0.25, 1.0);
 }`;
 
   // Ink the outlines, add the bloom, grade. Runs at the scene's own resolution; writes luma to
@@ -1696,8 +1844,8 @@ void main(){
 uniform sampler2D uCol;
 uniform sampler2D uAux;
 uniform sampler2D uBloom;
-uniform vec2 uLow;
-uniform float uTime;
+uniform vec2 uLow, uOut;
+uniform float uTime, uDream;
 uniform int uRings;           // width of a line, in pixels (1 to 3)
 uniform float uMass;
 uniform float uWarm;          // 0 space .. 1 meadow: how warm the light is graded
@@ -1713,10 +1861,16 @@ void main(){
   // (Whole pixels, so nothing is blurred.)
   float bt = floor(uTime * 8.0);
   vec2 wob = vec2(vnoise(uv * vec2(13.0, 8.0) + bt * 7.31), vnoise(uv * vec2(13.0, 8.0) + 41.7 + bt * 3.17)) - 0.5;
-  uv += floor(wob * 2.4 * float(uRings) + 0.5) * px;
+  uv += floor(wob * (2.4 + 1.2*uDream) * float(uRings) + 0.5) * px;
 
   vec3 col = texture(uCol, uv).rgb;
 
+  if (uDream > 0.0) {
+    vec2 edge = uv*2.0-1.0;
+    vec2 shift = edge * dot(edge,edge) * (0.85*uDream) / uOut;
+    col.r = texture(uCol, uv + shift).r;
+    col.b = texture(uCol, uv - shift).b;
+  }
   // rotoscope: the light falls part of the way into soft-edged bands of flat paint
   float pl = dot(col, vec3(0.30, 0.59, 0.11)), pb = pl * 7.0;
   col *= mix(1.0, (floor(pb) + smoothstep(0.30, 0.70, fract(pb))) / 7.0 / max(pl, 1e-3), 0.30);
@@ -1754,7 +1908,9 @@ void main(){
   float dist = exp2(zNear * 5.93074) - 1.0;                       // metres (see the scene shader)
   float w = mix(0.97, 0.48, smoothstep(10.0, 48.0, dist));
   e = max(e * mix(1.0, 0.55, sliver), crease * 0.90) * w;
-  col = mix(col, mix(vec3(0.17, 0.11, 0.20), col * 0.30, 0.25), e);
+  vec3 ink = vec3(0.17, 0.11, 0.20);
+  if (uDream > 0.0) ink += uDream * (vec3(0.16,0.105,0.195) * cos(vec3(0.0,2.1,4.2)+0.22*uTime));
+  col = mix(col, mix(ink, col * 0.30, 0.25), e);
 
   // bloom: screened on, so that it brightens without flattening
   vec3 bl = texture(uBloom, uv).rgb * (1.5 + .35*uMass);
@@ -1766,13 +1922,18 @@ void main(){
   col = mix(vec3(lum), col, 1.07);
   col = mix(col, col * col * (3.0 - 2.0 * col), 0.22 + .12*uMass);
   col *= mix(vec3(0.97, 0.98, 1.06), mix(vec3(1.0, 1.0, 1.02), vec3(1.05, 1.01, 0.95), uWarm), smoothstep(0.10, 0.80, lum));
+  if (uDream > 0.0) {
+    float phase = sin(uTime*0.23);
+    col += uDream * (0.12*phase*(col.gbr-col.brg) + 0.18*(col-vec3(lum)));
+    col += uDream * mix(vec3(0.034,0.018,0.060), vec3(0.044,0.018,-0.012),lum);
+  }
   col = clamp(col, 0.0, 1.0);
   o = vec4(col, dot(col, vec3(0.299, 0.587, 0.114)));
 }`;
 
   // What every picture gets last, at the size of the screen.
   const FINISH = `
-uniform float uTime;
+uniform float uTime, uDream;
 uniform float uDim;
 uniform float uMass;
 uniform vec2 uOut;
@@ -1781,6 +1942,12 @@ vec3 finish(vec3 col){
   float gt = floor(uTime * 12.0);
   float g = h21(gl_FragCoord.xy + gt * 17.13) - 0.5;
   float lum = dot(col, vec3(0.3, 0.6, 0.1));
+  if (uDream > 0.0) {
+    float clump = h21(floor(gl_FragCoord.xy / 2.5) + gt*11.7) - 0.5;
+    g += uDream * (1.6*g + 2.25*clump);
+    col = mix(col,floor(col*15.0+0.5)/15.0,0.62*uDream*uDream);
+    col += vec3(clump, -clump, g*0.3) * (0.016*uDream*uDream);
+  }
   col += g * (mix(0.050, 0.022, lum) + .038*uMass);
   col *= 0.975 + 0.05 * vnoise(gl_FragCoord.xy * 0.012 + 3.0);
   // vignette, damage flash, pause dim

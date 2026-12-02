@@ -33,3 +33,10 @@ const ORDER = [
   'tut-a', 'tut-b', 'tut-c', 'tut-d',
 ];
 const LEVELS = ORDER.map((id) => LEVEL_DEFS[id]).filter((L) => L && !L.stub);
+
+// Stub entries do not advance the climb. Optional tutorials stay in daylight.
+const mainLevels = LEVELS.filter(level => !level.tutorial);
+const lastDaylight = mainLevels.findIndex(level => level.id === 'aim');
+mainLevels.forEach((level, i) => {
+  level.dream ??= Math.pow(Math.max(0, (i - lastDaylight) / (mainLevels.length - 1 - lastDaylight)), 1.2);
+});
