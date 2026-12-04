@@ -12,11 +12,12 @@
 //  3. At the end of the pier, set the crate through the hatch onto the pink plate that rides the cargo ferry: the gangway slides out and stays out.
 //  4. Cross the gangway while the crate crosses on the ferry.
 //  5. At the far pier's hatch, lift the crate off the cargo ferry when it berths. (The gangway goes home.)
-//  6. Set the crate on the teal raft's own plate: the raft runs out through the slot in the gatehouse and stays out.
-//  7. At the edge of the quay turn to face z (Ø): a ferry berths there. Board it.
-//  8. Ride it. It runs aslant, along x and z at once, round the gatehouse; at its far berth turn to face x again (J).
-//  9. Walk the catwalk east to the plank laid across its end and turn toward -z (J): the plank runs out to where the raft has parked.
-// 10. Cross the parked raft: it is the bridge to the beacon's yard.
+//  6. Weigh the orange call plate on the far quay with the crate. Wait for the slant ferry to berth.
+//  7. Lift the crate and load it onto the teal raft before the orange call expires.
+//  8. Turn toward +z and board the called ferry. Stand on its teal passenger plate: both weights
+//     together dispatch the raft. The orange call expires and the slant ferry returns with you.
+//  9. Leave at the catwalk and walk east to the plank. The passenger plate holds briefly after departure.
+// 10. Turn toward -z and cross the parked raft to the beacon before it goes home.
 //   Shard: in the air over the middle of the slanting ferry's run. Jump for it as you pass under.
 (() => {
   const pylon = (x, y, z, top, bottom = -7.5) => ({ c: [x, y, z], h: [0.13, 0.13, 0.13], top, bottom, look: 'stone', col: 'slate' });
@@ -38,8 +39,8 @@
   level({
     id: 'the-ferry', zone: 0,
     name: 'Ferries',
-    hint: 'A deck with a hazard rim is a ferry that keeps its own timetable. A deck striped in one colour answers to the plate of that colour: it leaves its berth while the plate is weighed down, and goes home when the weight comes off. E picks up the crate, and sets it down in front of you. The hatches at the cargo berths and the slot in the gatehouse are too low for you.',
-    lesson: 'A ferry carries whatever is on it: you, a crate, even the plate the crate is holding down. The crate crossed without you and held your gangway out as it went. The raft went through the gatehouse without you, and waited where you needed a bridge.',
+    hint: 'A deck with a hazard rim is a ferry that keeps its own timetable. A deck striped in one colour answers to the plate of that colour: some decks need weight on two matching plates. Timed plates hold briefly after you step away. E picks up the crate, and sets it down in front of you. The hatches at the cargo berths and the slot in the gatehouse are too low for you.',
+    lesson: 'A ferry carries whatever is on it: you, a crate, even the plate the crate is holding down. The crate crossed without you and held your gangway out as it went. The same crate called your ferry, then rode the raft. Your weight aboard the ferry sent the raft through the gatehouse ahead of you.',
     start: { at: [-1, 0, 0] },
     goal: [33.4, 0, -3.2],
     pieces: [
@@ -56,7 +57,7 @@
       { c: [25.45, 0, 0], h: [1.05, 2.0, 2.0], top: 0, thick: 1.2, look: 'stone', col: 'cream' },
       { c: [22.7, 3.85, 0], h: [0.7, 1.85, 0.7], top: 0, thick: 0.2, look: 'stone', col: 'sand' },
       ...hatch(22.7, 5.6),
-      { c: [25.4, 0, 0], h: [0.9, 0.8, 1.85], top: 0.1, thick: 0.1, col: 'teal', name: 'raft', gate: { when: 't', by: [8.4, 0, 0], time: 7 } },
+      { c: [25.4, 0, 0], h: [0.9, 0.8, 1.85], top: 0.1, thick: 0.1, col: 'teal', name: 'raft', gate: { when: ['t','passenger'], by: [8.4, 0, 0], time: 7 } },
       // the gatehouse, with a slot as high as a crate where the raft goes through
       { c: [GX, 0, 0], h: [0.5, 2.4, 2.8], top: 3.0, bottom: 0.95, look: 'wall', col: 'brick' },
       { c: [GX, -1.675, 0], h: [0.5, 0.725, 2.8], top: 0.95, bottom: -1.2, look: 'wall', col: 'brick' },
@@ -77,9 +78,9 @@
       bollard(2.0, 1.45, 0), bollard(2.0, -1.45, 0), bollard(10.5, 1.4, 0), bollard(16.1, 1.4, 0), bollard(21.7, 1.8, 0), bollard(24.2, -1.8, 0),
     ],
     bodies: [
-      // the two ferries that keep a timetable
+      // The cargo ferry follows its timetable. The diagonal ferry answers the orange call.
       { shape: 'box', at: [18.9, 6.8, 0, -0.1], P: [1.0, 1.0, 1.0, 0.1], look: 'mover', col: 'mint', name: 'cargo ferry', drive: shuttle([15.1, 6.8, 0, -0.1], [22.7, 6.8, 0, -0.1], 4.5, 3.5) },
-      { shape: 'box', at: [24.5, 0, 4.75, -0.1], P: [1.0, 1.0, 1.0, 0.1], look: 'mover', col: 'orange', name: 'slant ferry', drive: shuttle([23.0, 0, 2.55, -0.1], [26.0, 0, 6.95, -0.1], 4, 3.5) },
+      { shape: 'box', at: [26,0,6.95,-0.1], P: [1,1,1,0.1], look: 'gate', col: 'orange', name: 'slant ferry', gate: { when: 'call', by: [-3,0,-4.4,0], time: 4 } },
       // rails under the runs: drawn, but nothing to stand on
       { shape: 'box', at: [6.25, 0, 0, -1.6], P: [4.1, 0.06, 0.06, 0.06], ghost: true, look: 'stone', col: 'violet', name: 'rail' },
       { shape: 'box', at: [18.9, 6.8, 0, -1.6], P: [4.9, 0.06, 0.06, 0.06], ghost: true, look: 'stone', col: 'mint', name: 'rail' },
@@ -91,6 +92,8 @@
       { id: 'p1', at: [12.0, 0.95, 0, 0], r: 0.55, col: 'pink' },
       { id: 'p2', at: [15.1, 6.3, 0, 0], r: 0.45, col: 'pink', ride: 'cargo ferry' },      // (where the ferry is as the level starts: at its west berth)
       { id: 'p3', at: [24.0, -1.5, 0, 0], r: 0.4, col: 'pink', only: 'player', hold: 5 },   // the way back, should the crate ever go home without you
+      { id: 'call', at: [23.2,0.1,0,0], r: 0.48, col: 'orange', only: 'block', hold: 12 },
+      { id: 'passenger', at: [26,0,6.95,0], r: 0.68, col: 'teal', only: 'player', hold: 13, ride: 'slant ferry' },
       { id: 't', at: [25.9, 0, 0, 0.1], r: 0.45, col: 'teal', ride: 'raft' },
     ],
     blocks: [{ at: [13.9, 0.5, 0, 0.35], col: 'mustard', name: 'crate' }],

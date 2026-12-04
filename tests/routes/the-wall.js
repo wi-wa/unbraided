@@ -19,7 +19,7 @@
   res.push(x(1.6), z(4.4), x(6.3), z(0.3)); note('past the first wall');
   // 2. the keep: its front is a wall; a deck runs along -z and then along the keep's hidden side
   res.push(B.wait(() => W.enemies[0].c[1] < -0.8, 1100));
-  res.push(x(8.6), x(10.6), z(-7.45), x(KX), z(-5.5)); note('in the closet');
+  res.push(x(8.6), x(10.6), z(-2.55), face(neg(Z)), B.wait(() => W.enemies[1].c[0] > 11.92,900), z(-7.45), x(KX), z(-5.5)); note('in the closet');
   // 3. the closet is the end of an alley: out at its +x end
   res.push(z(-4.85), face(Y), face(X), x(KX + 3.95)); note('out of the alley');
   // 4. round the end of the right-hand wall, in at the orange door, and lift the block
@@ -31,7 +31,7 @@
   // 6. into the front hatch, onto the pink plate
   res.push(y(0), z(-4.8)); face(Z); E(); res.push(!g.S.carrying, on('pink'), B.wait(() => door('pink door') > 0.99, 120)); note('pink ' + on('pink'));
   // 7. out of the alley and round the middle vault to its far side
-  res.push(z(-4.85), x(KX + 4.0), z(4.25), x(KX), z(2.1)); note('in the middle vault');
+  res.push(z(-4.85), x(KX + 4.0), z(-2.4), face(Z), B.wait(() => W.enemies[2].c[0] > 22.15,900), z(4.25), x(KX), z(2.1)); note('in the middle vault');
   // 8. round the inner vault to its -z side
   res.push(y(2.075), z(-2.2), y(0)); note('behind the inner vault; mint door ' + door('mint door').toFixed(2));
   // 9. the block, from this side of the hatch

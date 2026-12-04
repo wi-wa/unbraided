@@ -2,7 +2,7 @@
 // The Bend. Between the axes there are as many directions as you like.
 //   From the end of the first road, two roads bend away out of the slice, one each way round
 //   through z: a fork that looks like a stub. Beyond, the beacon stands on a tower, and a ring road
-//   climbs once round the tower in six curved flights; the slice through the start cuts it twice,
+//   climbs once round the tower in curved flights; the slice through the start cuts it twice,
 //   so it looks like two scraps of road at different heights. The north road climbs to a lookout
 //   whose corner points at the tower: from there, and only along that diagonal, the ring is a jump
 //   away. The teal plate at the ring's foot raises the bridge from the top of the ring to the tower,
@@ -21,7 +21,7 @@
 //    8. Turn part-way again and jump onto the ring, above the sunken flight.
 //    9. Climb the ring round the tower to its top, steering with it all the way.
 //   10. Turn to face the tower (onto x) and cross the bridge to the beacon.
-//   Shard: on a small pad off the ring's third flight, a diagonal jump outward from it.
+//   Shard: on a small pad off the eastern climb, a diagonal jump outward from it.
 level((() => {
   const C = [16.5, 0], R = 6.6, HW = 0.75, B = 3.3;  // the tower's centre (x, z); the ring's radius and half width; the bends' radius
   const deg = Math.PI / 180;
@@ -35,7 +35,9 @@ level((() => {
   const NZ = 3.87, NX = 7.6;                       // where the north road's second bend starts; where it ends
   const L = [8.63, 10.03, 6.47, 7.87];             // the lookout (x0, x1, z0, z1): its corner (x1, z0) points at the tower, 1.8 m off the ring
   const S = onRing(45, 9.6);                       // the shard's pad
-  const FL = 8, A0 = -90, DA = 285 / FL, ST = 0.15, TOP = (FL - 1) * ST;   // the ring's flights: how many, where they start, how far round each goes, the step
+  // Clockwise from the south road. The whole western approach drops away;
+  // the first fixed landing faces the lookout, then the climb wraps east.
+  const landing = 149, stepAngle = 16, stepHeight = 0.14, flights = 10, TOP = flights * stepHeight;
   return {
     id: 'the-bend', zone: 0,
     name: 'The Bend',
@@ -54,13 +56,13 @@ level((() => {
       box([L[0], L[1]], [-0.7, 0.7], [L[2], L[3]], 0.9, { col: 'cream' }),                   // the lookout
       // south road: the long straight to the foot of the ring
       box([NX, C[0]], [-0.7, 0.7], [-R - HW, -R + HW], 0),
-      // the tower and the bridge that rises to it (it waits 2.5 m down)
+      // the tower and the bridge that rises to it (it waits 3.2 m down)
       { c: [C[0], 0, C[1]], h: [1.0, 1.0, 1.0], top: TOP, bottom: -7, look: 'stone', col: 'cream' },
-      box([C[0] - R, C[0] - 1.0], [-0.45, 0.45], [-0.45, 0.45], TOP - 2.5, { thick: 0.12, col: 'teal', look: undefined, name: 'bridge', gate: { when: 'teal', by: [0, 0, 0, 2.5], time: 1.5 } }),
-      box([S[0] - 0.4, S[0] + 0.4], [-0.4, 0.4], [S[1] - 0.4, S[1] + 0.4], 0.6, { col: 'cream' }),   // the shard's pad
+      box([C[0] + 1.0, C[0] + R], [-0.45, 0.45], [-0.45, 0.45], TOP - 3.2, { thick: 0.12, col: 'teal', look: undefined, name: 'bridge', gate: { when: 'teal', by: [0, 0, 0, 3.2], time: 1.5 } }),
+      box([S[0] - 0.4, S[0] + 0.4], [-0.4, 0.4], [S[1] - 0.4, S[1] + 0.4], 0.98, { col: 'cream' }),   // the shard's pad
       // posts under the roads
       post(-2.8, 0.8, 0), post(-2.8, -0.8, 0), post(1 + B, (B + NZ) / 2, 0.15), post(8.1, NZ + B, 0.6), post(L[1] - 0.15, L[3] - 0.15, 0.9),
-      post(10.0, -R, 0), post(14.0, -R, 0), post(S[0], S[1], 0.6),
+      post(10.0, -R, 0), post(14.0, -R, 0), post(S[0], S[1], 0.98),
     ],
     bodies: [
       // the fork: two quarter circles from the same place, one each way round through z
@@ -68,14 +70,14 @@ level((() => {
       arc(1, -B, B, 0, HALF_PI, 0),
       arc(NX, NZ, B, 0.75 * Math.PI, Math.PI, 0.3), arc(NX, NZ, B, HALF_PI, 0.75 * Math.PI, 0.45),   // north road, second bend
       arc(NX, -B, B, -Math.PI, -HALF_PI, 0),                                                    // south road, second bend
-      // the ring: eight flights, each a step above the last, counterclockwise from the south road; the first sinks under teal
-      ring(A0, A0 + DA, 0, { col: 'teal', look: undefined, name: 'first flight', gate: { when: 'teal', by: [0, 0, 0, -3], time: 1.5 } }),
-      ...Array.from({ length: FL - 1 }, (_, k) => ring(A0 + (k + 1) * DA, A0 + (k + 2) * DA, (k + 1) * ST)),
+      ring(landing, 270, 0, { col: 'teal', look: undefined, name: 'first flight', gate: { when: 'teal', by: [0,0,0,-3.6], time: 1.5 } }),
+      ...Array.from({ length: flights }, (_, i) =>
+        ring(landing - (i+1)*stepAngle, landing - i*stepAngle, (i+1)*stepHeight)),
     ],
     plates: [{ id: 'teal', at: [14.0, 0, -R, 0], r: 0.45, col: 'teal' }],
     blocks: [{ at: [9.55, 0, 7.45, 1.25], col: 'mustard' }],
     checks: [[9.4, 0, NZ + B, 0.9], [10.0, 0, -R, 0]],
-    shard: [S[0], 0, S[1], 1.9],
+    shard: [S[0], 0, S[1], 2.28],
     solids: [
       { t: 'tiger', at: [4.5, 5.5, 0, 3.6], P: [0.85, 0.85, 0.28], rot: [[1, 2, 0.6]], spin: [[0, 2, 0.3], [1, 3, 0.2]], col: ['orange', 'ink'], bob: 0.12 },
       { t: 'glome', at: [C[0], 0, C[1], 4.1], P: [0.35], col: ['mint', 'teal'], bob: 0.1 },

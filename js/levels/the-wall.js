@@ -49,7 +49,11 @@ level((() => {
     signs: [{ at: [5.9,1.45,4.3], face: [0,-1,0], title: 'Drifters',
       text: 'Follow the dotted track with your eyes. A drifter travels the whole loop at a steady pace. You have time to wait for it to pass, or cross its track somewhere else. Touch its spikes and you return to your checkpoint.' }, { at: [0.2,-1.35,0], face: [0,1,0], title: 'Where a wall ends',
       text: 'A wall that blocks your slice need not go on for ever along the hidden direction. Turn with [J] or [Ø] to see how far it reaches.' }],
-    enemies: [{ kind: 'drifter', at: [6.8,0,0.3,0.9], plane: [[0,1,0,0],[0,0,1,0]], radius: 1.55, speed: 0.65 }],
+    enemies: [{ kind: 'drifter', at: [6.8,0,0.3,0.9], plane: [[0,1,0,0],[0,0,1,0]], radius: 1.55, speed: 0.65 },
+      // Across the narrow approach to the outer doorway, then across the east passage.
+      { kind: 'drifter', at: [10.6,0,-5,0.9], plane: [[1,0,0,0],[0,0,1,0]], radius: 1.4, speed: 0.72 },
+      { kind: 'drifter', at: [21.0,0,0.8,0.9], plane: [[1,0,0,0],[0,1,0,0]], radius: 1.25, speed: 0.68 },
+    ],
     start: { at: [-1.5, 0, 0] },
     goal: [K, 0, 0, 0],                         // given with w: dropped from above, it would land on the c16 overhead
     pieces: [
@@ -124,7 +128,7 @@ level((() => {
       { id: 'mint', at: [K, -2.2, -2.3, 0], r: 0.4, col: 'mint' },
     ],
     blocks: [{ at: [K, 3.8, -4.85, 0.35], col: 'mustard' }],
-    checks: [[8.6, 0, 0.3, 0], [K, 0, -5.5, 0]],
+    checks: [[8.6, 0, 0.3, 0], [K, 0, -5.5, 0], [21,0,-2.4,0]],
     shard: [K - 0.6, -3.75, -4.85, 3.6],
     solids: [
       { t: 'c24', at: [-5, 4.5, -3, 3.4], P: [0.75], spin: [[0, 2, 0.4], [1, 3, 0.27]], col: ['violet', 'pink'], bob: 0.12 },

@@ -14,11 +14,14 @@
   // 3. through the slot onto the pink plate
   E(); rest(50); res.push(!g.S.carrying && on('p') && pinkDoor.k > 0.95); note('block through the slot at ' + bat());
   // 4. round by the south lane
-  res.push(walk(neg(X), 4.7), walk(neg(Z), -5.0), walk(X, 9.0), walk(Z, 0), walk(neg(X), 7.3)); rest(10); note('past the wall ' + at());
+  res.push(walk(neg(X), 4.7), walk(neg(Z), -5.0), walk(X, 9.0), walk(Z, 0), walk(neg(X), 7.55)); rest(10); note('past the wall ' + at());
   // 5. take the block off the plate; the pink door shuts
   E(); rest(50); res.push(!!g.S.carrying && pinkDoor.k < 0.05);
   // 6. onto the orange plate (with the block still in hand)
   res.push(walk(X, 12.0)); rest(10); res.push(on('t')); note('on the orange plate');
+  // Try the advertised east turn. The shutter drops on the return lane.
+  res.push(walk(X,29.8), walk(Z,5), walk(neg(X),11.0), orangeDoor.k < 0.01);
+  res.push(walk(X,29.8), walk(neg(Z),0), walk(neg(X),12.0)); rest(12);
   // 8-9. Ø: the stub; hop to the north lane, Ø again, west to the foot of the terrace, set the block down
   res.push(walk(Z, 2.8), B.advance(() => p.grounded && p.pos[2] > 4.4, 300)); note('on the north lane ' + at());
   res.push(walk(neg(X), 10.90)); rest(10); E(); rest(20); res.push(!g.S.carrying && blk.c[3] < 0.5 && blk.c[0] > 8.6); note('block at the foot ' + bat());

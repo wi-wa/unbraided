@@ -5,7 +5,7 @@
 //   block. Just past the slot lies a pink plate, and the pink door it opens is on the south lane
 //   (z = -5), the only way round the wall. So the block goes through the slot onto the plate and
 //   you walk round, and pick it up again on the far side.
-//   Further east an orange plate stays down fifteen seconds after you leave it. Its orange door is
+//   Further east an orange plate stays down twelve seconds after you leave it. Its orange door is
 //   on a terrace at the west end of the north lane (z = +5), a long walk away along the lanes:
 //   east to the end, over, and all the way back west. Too slow. But beside the orange plate a
 //   stub runs off along +z, a short hop from the north lane, a few steps from the terrace.
@@ -16,7 +16,7 @@
 //  3. Set the block down through the slot, onto the pink plate.
 //  4. Go round: J, along the south lane through the open door, and back up (Ø) to the middle lane.
 //  5. Pick the block up off the plate (the pink door shuts behind you).
-//  6. Further east, step onto the orange plate. Nothing you can see moves.
+//  6. Further east, step onto the orange plate. An orange stripe follows the lane to the east turn.
 //  7. Find the orange door: east to the end, Ø, Ø again, west along the north lane: a terrace,
 //     too high to climb, with the orange door on top. (Or turn Ø on the orange plate's deck.)
 //  8. Turn Ø on the orange plate's deck: a stub along +z, a short hop from the north lane.
@@ -69,12 +69,13 @@ level((() => {
       box([8.3, 9.7], [-0.7, 0.7], [-4.3, -0.7], { col: 'cream' }),
       ...doorway([6.2, 0, -5.0], 0.9, 0, { col: 'pink', gate: { when: 'p', by: [0, 0, 0, 2.7], time: 0.6 } }),
       // ---- the north lane (z = +5): from the east end over and back west to the terrace
-      box([29.2, 30.4], [-0.6, 0.6], [1.2, 4.3], { col: 'cream' }),
+      box([29.2, 30.4], [-0.6, 0.6], [1.2, 4.3], { col: 'orange', look: 'stone' }),
       box([8.6, 31.0], [-0.7, 0.7], [4.3, 5.7], { col: 'cream' }),
       box([3.0, 8.6], [-1.5, 1.5], [3.6, 6.4], { top: 1.6, bottom: -0.4, look: 'stone', col: 'sand' }),   // the terrace
       box([8.6, 10.8], [-1.0, 1.0], [3.9, 6.1], { col: 'mint', look: 'stone' }),                       // the terrace's foot
       ...doorway([6.6, 0, 5.0], 1.5, 1.6, { col: 'orange', gate: { when: 't', by: [0, 0, 0, 2.7], time: 0.6 } }),
-      box([3.0, 3.2], [-1.5, 1.5], [3.6, 6.4], { top: 2.1, bottom: 1.0, look: 'wall', col: 'brick' }),
+      ...[3.55,6.45].map(z => wall([3,6.65], [-1.6,1.6], [z-0.12,z+0.12], { top: 4.2 })),
+      box([3.0, 3.2], [-1.5, 1.5], [3.6, 6.4], { top: 4.2, bottom: -0.4, look: 'wall', col: 'brick' }),
       // ---- arches over the lanes, pylons
       box([17.8, 18.1], [0.75, 1.0], [-0.15, 0.15], { top: 2.3, bottom: -0.22, look: 'stone', col: 'cream' }),
       box([17.8, 18.1], [-1.0, -0.75], [-0.15, 0.15], { top: 2.3, bottom: -0.22, look: 'stone', col: 'cream' }),
@@ -92,6 +93,18 @@ level((() => {
       { id: 't', at: [12.0, 0, 0, 0], r: 0.55, hold: 15, col: 'orange' },
     ],
     blocks: [{ at: [0.1, 0.6, 0, 0.35], col: 'mustard' }],
+    // An orange overhead signal spans both slices and rises with the actual door.
+    // The far-end stripe marks where the two lanes join.
+    bodies: [
+      // Painted edges on the eastbound lane, the connecting arm and the return.
+      ...[[21.4,0,8.4,0.68],[29.8,2.5,0.58,2.5],[19.2,5,10.6,0.68]].map(([x,z,dx,dz]) => ({
+        shape: 'box', at: [x,-0.42,z,0.008], P: [dx,0.055,dz,0.008],
+        ghost: true, look: 'stone', col: 'orange',
+      })),
+      { shape: 'box', at: [6.6,0,2.5,4.35], P: [0.15,1.05,3.05,0.34], ghost: true,
+        look: 'gate', col: 'orange', name: 'door signal', gate: { when: 't', by: [0,0,0,2.7], time: 0.6 } },
+      { shape: 'box', at: [29.8,0,2.5,2.5], P: [0.16,1.05,3.05,0.24], ghost: true, look: 'stone', col: 'orange' },
+    ],
     solids: [
       { t: 'tiger', at: [8.0, 5.0, -2.5, 3.4], P: [0.75, 0.75, 0.25], rot: [[1, 2, 0.6]], spin: [[0, 2, 0.3], [1, 3, 0.2]], col: ['orange', 'ink'], bob: 0.12 },
       { t: 'duo', at: [15.0, -5.0, 0, 2.2], P: [0.7, 0.7], rot: [[0, 2, 0.7], [1, 3, 0.5]], col: ['mint', 'teal'], bob: 0.1 },
