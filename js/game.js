@@ -24,7 +24,7 @@
 
   // ------------------------------------------------------------ input
   const GAME_KEYS = new Set(['KeyW', 'KeyS', 'KeyA', 'KeyD', 'KeyK', 'KeyL', 'KeyJ', 'Semicolon', 'KeyI', 'KeyM', 'KeyU', 'KeyO', 'Space',
-    'KeyE', 'KeyH', 'KeyP', 'KeyQ', 'Enter', 'NumpadEnter', 'Escape', 'KeyR']);
+    'KeyE', 'KeyH', 'KeyB', 'KeyP', 'KeyQ', 'Enter', 'NumpadEnter', 'Escape', 'KeyR']);
   // Ø sits where ";" is on a US keyboard; accept either the character or the position.
   const codeOf = (e) => (e.key === 'ø' || e.key === 'Ø' ? 'Semicolon' : e.code);
 
@@ -79,6 +79,7 @@
     else if (c === 'KeyR') startLevel(S.level);
     else if (c === 'KeyE') Player.toggleEngage();
     else if (c === 'KeyH') $('help').classList.toggle('hidden');
+    else if (c === 'KeyB') $('hud').classList.toggle('bare');   // every display off: only the picture
   }
 
   function setMode(m) {

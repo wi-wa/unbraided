@@ -36,6 +36,7 @@ html, body {
 
 /* ---------- HUD ---------- */
 #hud { position: fixed; inset: 0; pointer-events: none; }
+#hud.bare { display: none; }
 
 .panel {
   position: absolute;

@@ -7,7 +7,7 @@
 const Keys = (function () {
   const WRITTEN = { Semicolon: 'Ø' };        // what the texts call a key, when it is not its letter
   const CODES = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyK', 'KeyL', 'KeyJ', 'KeyI', 'KeyM', 'KeyU', 'KeyO',
-    'KeyE', 'KeyR', 'KeyP', 'KeyH', 'KeyQ', 'Semicolon'];
+    'KeyE', 'KeyR', 'KeyP', 'KeyH', 'KeyB', 'KeyQ', 'Semicolon'];
   const lang = (navigator.language || '').toLowerCase().slice(0, 2);
   const guess = { nb: 'Ø', nn: 'Ø', no: 'Ø', da: 'Ø', sv: 'Ö', fi: 'Ö', de: 'Ö', is: 'Æ', en: ';' }[lang];
   const label = {};                           // code -> what to show
