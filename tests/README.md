@@ -7,10 +7,11 @@ These drive the real game in headless Chromium on the GPU.
     tests/run.sh menu.js                   the title card and level menu fit at 1280x720, 1366x768, 1920x1080
     tests/run.sh view.js <id> <name> ["<js>"] ["<name2>::<js>" ...]   a picture of what the player sees
     tests/run.sh twist.js                direct twist, unlock and settling
+    tests/run.sh keys.js                 key labels follow the keyboard layout (Ø on Norwegian, ; on US)
     tests/run.sh perf.js [id,id]           milliseconds per frame, per level
     tests/run.sh enemy.js                  touching an enemy sends you back to your checkpoint
 
-`check.js`, `play.js`, `menu.js`, `enemy.js` and `twist.js` exit non-zero on failure (`npm test` runs all five).
+`check.js`, `play.js`, `menu.js`, `enemy.js`, `twist.js` and `keys.js` exit non-zero on failure (`npm test` runs all six).
 
 ## Setup
 

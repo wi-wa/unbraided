@@ -151,7 +151,7 @@
     $('won-name').textContent = `Level ${S.levelLabel} · ${World.level.name}`;
     $('won-time').textContent = S.levelTime.toFixed(1);
     $('won-falls').textContent = S.falls;
-    $('won-lesson').textContent = World.level.lesson || '';
+    $('won-lesson').textContent = Keys.text(World.level.lesson || '');
     $('won-next').classList.toggle('hidden', last);
     $('won-end').classList.toggle('hidden', !last);
     Hud.hideBanner();

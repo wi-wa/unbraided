@@ -13,7 +13,9 @@ const Hud = (function () {
   };
   const hudCache = {};
   let hudTick = 0;
-  function setText(node, key, v) { if (hudCache[key] !== v) { hudCache[key] = v; node.textContent = v; } }
+  function setText(node, key, v) { if (hudCache[key] !== v) { hudCache[key] = v; node.textContent = Keys.text(v); } }
+  // when the keyboard's layout becomes known, write every text again with its keys
+  Keys.onChange(() => { for (const k in hudCache) delete hudCache[k]; shownSign = null; });
   const fmt = (v) => { const a = Math.abs(v) < 0.005 ? 0 : v; return (a < 0 ? '−' : (a > 0 ? '+' : ' ')) + Math.abs(a).toFixed(2); };
 
   function showBanner(text, sub) {
@@ -80,7 +82,7 @@ const Hud = (function () {
       }
     };
     const toGoal = V4.sub(World.goal, p.pos), gl = Math.hypot(toGoal[0], toGoal[1], toGoal[2]);
-    const tracks = [[p.R, 'L', INK], [neg3(p.R), 'K', INK], [p.A, 'Ø', '#cf2c82'], [neg3(p.A), 'J', '#0e93aa']];
+    const tracks = [[p.R, Keys.short('KeyL'), INK], [neg3(p.R), Keys.short('KeyK'), INK], [p.A, Keys.short('Semicolon'), '#cf2c82'], [neg3(p.A), Keys.short('KeyJ'), '#0e93aa']];
     const dot = (v, front, r, fill, ring) => {
       const q = onGlobe(v);
       if ((q.d >= 0) !== front) return;
@@ -115,7 +117,7 @@ const Hud = (function () {
       if (!S.engaged) {
         // the circle of headings in your slice (K / L turn you round it), and its two sides, where A / D step you
         arc(p.F, p.R, 0, 2 * Math.PI, 64, front, INK, dim * 0.35, 1.2);
-        for (const [v, key] of [[p.R, 'D'], [neg3(p.R), 'A']]) {
+        for (const [v, key] of [[p.R, Keys.short('KeyD')], [neg3(p.R), Keys.short('KeyA')]]) {
           const q = onGlobe(v);
           if ((q.d >= 0) !== front) continue;
           gc.globalAlpha = dim; gc.setLineDash([]); gc.lineWidth = 1.5; gc.strokeStyle = INK; gc.fillStyle = '#fffaf0';
@@ -207,15 +209,15 @@ const Hud = (function () {
     card.classList.toggle('on', !!sign && S.mode === 'play');
     if (!sign) return;
     if (shownSign !== sign) {
-      card.firstElementChild.textContent = sign.title;
+      card.firstElementChild.textContent = Keys.text(sign.title);
       const equation = card.querySelector('.sign-equation');
       equation.hidden = !sign.eq;
       equation.textContent = sign.eq || '';
       const body = card.lastElementChild;
       body.replaceChildren();
       sign.text.split(/(\[[^\]]+\])/g).forEach((part) => {
-        if (!part.startsWith('[')) { body.append(part); return; }
-        const key = document.createElement('kbd'); key.textContent = part.slice(1, -1); body.append(key);
+        if (!part.startsWith('[')) { body.append(Keys.text(part)); return; }
+        const key = document.createElement('kbd'); key.textContent = Keys.kbd(part.slice(1, -1)); body.append(key);
       });
       shownSign = sign;
     }
