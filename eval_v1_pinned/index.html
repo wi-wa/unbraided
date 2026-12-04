@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>UNBRAIDED — a four-dimensional puzzle platformer</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="gl"></canvas>
+
+<div id="hud" class="hidden">
+  <div id="stats" class="panel">
+    <div class="lvl"><b id="lvl-num">LEVEL 0</b><span id="lvl-name"></span></div>
+    <div class="row"><span>TIME <b id="lvl-time">0.0</b></span><span>FALLS <b id="lvl-falls">0</b></span><span id="lvl-shard"></span></div>
+    <div id="hint"></div>
+  </div>
+
+  <aside id="sign-card" class="panel"><strong></strong><div class="sign-equation" hidden></div><div></div></aside>
+  <div id="orient" class="panel">
+    <div class="cap">orientation · unit vector</div>
+    <div class="vec"><i>[</i><span id="ox" class="ax-x"></span><span id="oy" class="ax-y"></span><span id="oz" class="ax-z"></span><span id="ow" class="ax-w"></span><i>]</i></div>
+    <div class="axes"><i></i><span class="ax-x">x</span><span class="ax-y">y</span><span class="ax-z">z</span><span class="ax-w">w</span><i></i></div>
+    <div class="pos" id="pos"></div>
+    <div class="mach" id="mach"></div>
+  </div>
+
+  <div id="compass" class="panel">
+    <canvas id="globe" aria-label="globe showing your heading as a point"></canvas>
+  </div>
+
+  <div id="help" class="panel">
+    <div><kbd>W</kbd><kbd>S</kbd> walk <kbd>A</kbd><kbd>D</kbd> sidestep</div>
+    <div><kbd>K</kbd><kbd>L</kbd> turn left / right</div>
+    <div><kbd>J</kbd><kbd>Ø</kbd> turn through the 4th axis</div>
+    <div id="twist-help" hidden><kbd>U</kbd><kbd>O</kbd> twist the slice</div>
+    <div><kbd>I</kbd><kbd>M</kbd> look up / down</div>
+    <div><kbd>mouse</kbd> turns (click to let it) <kbd>wheel</kbd> looks</div>
+    <div><kbd>Space</kbd> jump</div>
+    <div class="free-only"><kbd>E</kbd> take / let go of controls</div>
+    <div class="dim"><kbd>R</kbd> restart <kbd>P</kbd> pause <kbd>H</kbd> hide</div>
+  </div>
+
+  <div id="cross"></div>
+  <div id="target"></div>
+  <div id="prompt"></div>
+  <div id="banner"></div>
+</div>
+
+<div id="overlay">
+  <div class="card" id="card-title">
+    <h1>UNBRAIDED</h1>
+    <p class="sub">a four-dimensional puzzle platformer</p>
+    <p>The ground has <b>three</b> directions and up is <b>w</b>. Your screen shows one 3D slice of that world; <kbd>J</kbd> and <kbd>Ø</kbd> swing the slice through the direction you can&rsquo;t see. Climb from the meadow, through the sky, into space.</p>
+    <div class="keys">
+      <div><kbd>W</kbd><kbd>S</kbd> walk</div>
+      <div><kbd>A</kbd><kbd>D</kbd> sidestep</div>
+      <div><kbd>Space</kbd> jump <span class="dim">(hold: higher)</span></div>
+      <div><kbd>K</kbd><kbd>L</kbd> turn left / right</div>
+      <div><kbd>J</kbd><kbd>Ø</kbd> turn through the 4th axis</div>
+      <div><kbd>I</kbd><kbd>M</kbd> look up / down</div>
+      <div><kbd>E</kbd> use a sphere, carry a block</div>
+      <div class="wide">the <kbd>mouse</kbd> turns too (click the picture; <kbd>Esc</kbd> frees it): left / right like <kbd>K</kbd><kbd>L</kbd>, up / down like <kbd>Ø</kbd><kbd>J</kbd>; the <kbd>wheel</kbd> looks up / down</div>
+      <div class="wide dim">adrift in space, <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> <kbd>Space</kbd> are jets and <kbd>I</kbd><kbd>M</kbd> pitch you</div>
+    </div>
+    <p class="tip"><span class="sw gd"></span> The beacon is gold when it is in your slice. <span class="sw cy"></span> Cyan or <span class="sw mg"></span> magenta means it is beside your slice: turn <kbd>J</kbd> for cyan, <kbd>Ø</kbd> for magenta. <span class="dim">Let go of a turn near an axis and it settles onto it. Ø is the key to the right of L. A small blue plate is a checkpoint. Every level hides one shard ◆.</span></p>
+    <div id="levels" role="group" aria-label="levels"></div>
+    <div class="foot"><p class="go">press <kbd>Enter</kbd> to play level <span id="start-n">0</span></p><p class="dim" id="shard-n"></p></div>
+  </div>
+
+  <div class="card small hidden" id="card-pause">
+    <h2>paused</h2>
+    <p class="go">press <kbd>P</kbd> to continue</p>
+    <p class="dim"><kbd>R</kbd> restart the level &nbsp;·&nbsp; <kbd>Q</kbd> menu</p>
+  </div>
+
+  <div class="card small hidden" id="card-won">
+    <h2>you made it!</h2>
+    <p><b id="won-name"></b></p>
+    <p><b id="won-time">0.0</b> seconds &nbsp;·&nbsp; <b id="won-falls">0</b> falls</p>
+    <p class="tip" id="won-lesson"></p>
+    <p class="go" id="won-next">press <kbd>Enter</kbd> for the next level</p>
+    <p class="go hidden" id="won-end"><span id="won-end-message">That&rsquo;s every level so far.</span> <kbd>Enter</kbd> for the menu.</p>
+    <p class="dim"><kbd>R</kbd> play it again &nbsp;·&nbsp; <kbd>Q</kbd> menu</p>
+  </div>
+
+</div>
+
+<pre id="err" class="hidden"></pre>
+
+<script src="js/math4.js"></script>
+<script src="js/shapes.js"></script>
+<script src="js/world.js"></script>
+<script src="js/levels/_kit.js"></script>
+<script src="js/levels/the-walk.js"></script>
+<script src="js/levels/the-meadow.js"></script>
+<script src="js/levels/long-way-round.js"></script>
+<script src="js/levels/the-wall.js"></script>
+<script src="js/levels/the-bend.js"></script>
+<script src="js/levels/the-ferry.js"></script>
+<script src="js/levels/now-you-see-it.js"></script>
+<script src="js/levels/past-the-wall.js"></script>
+<script src="js/levels/fling.js"></script>
+<script src="js/levels/aim.js"></script>
+<script src="js/levels/carousel.js"></script>
+<script src="js/levels/up-the-wall.js"></script>
+<script src="js/levels/mobius.js"></script>
+<script src="js/levels/left-hand.js"></script>
+<script src="js/levels/the-chain.js"></script>
+<script src="js/levels/lighthouse.js"></script>
+<script src="js/levels/branch-point.js"></script>
+<script src="js/levels/roots.js"></script>
+<script src="js/levels/the-node.js"></script>
+<script src="js/levels/small-world.js"></script>
+<script src="js/levels/spin.js"></script>
+<script src="js/levels/docking.js"></script>
+<script src="js/levels/eight-rooms.js"></script>
+<script src="js/levels/klein.js"></script>
+<script src="js/levels/tesseract.js"></script>
+<script src="js/levels/which-way-is-down.js"></script>
+<script src="js/levels/two-wheels.js"></script>
+<script src="js/levels/perihelion.js"></script>
+<script src="js/levels/tut-a.js"></script>
+<script src="js/levels/tut-b.js"></script>
+<script src="js/levels/tut-c.js"></script>
+<script src="js/levels/tut-d.js"></script>
+<script src="js/levels/_order.js"></script>
+<script src="js/shaders.js"></script>
+<script src="js/renderer.js"></script>
+<script src="js/state.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/player.js"></script>
+<script src="js/hud.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
